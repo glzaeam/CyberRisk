@@ -7,10 +7,9 @@ interface PaginationProps {
   pageSize: number;
   total: number;
   onPage: (p: number) => void;
-  onPageSize: (ps: number) => void;
 }
 
-export function Pagination({ page, pageSize, total, onPage, onPageSize }: PaginationProps) {
+export function Pagination({ page, pageSize, total, onPage }: PaginationProps) {
   const count = pageCount(total, pageSize);
 
   const btnStyle = (active: boolean): React.CSSProperties => ({
@@ -28,40 +27,25 @@ export function Pagination({ page, pageSize, total, onPage, onPageSize }: Pagina
       : "none",
   });
 
-  const pages = Array.from({ length: Math.min(count, 7) }, (_, i) => i + 1);
-
   return (
     <div style={{
       display: "flex",
       alignItems: "center",
-      justifyContent: "flex-end",
-      gap: 8,
-      padding: "12px 4px",
+      justifyContent: "space-between",
+      gap: 10,
+      padding: "14px 20px",
+      backgroundColor: "var(--color-surface-inset)",
+      borderTop: "1px solid var(--color-border)",
       flexWrap: "wrap",
     }}>
-      <select
-        value={pageSize}
-        onChange={e => { onPageSize(Number(e.target.value)); onPage(1); }}
-        style={{
-          padding: "4px 8px",
-          fontSize: "0.8rem",
-          backgroundColor: "var(--color-surface-inset)",
-          color: "var(--color-text)",
-          border: "1px solid var(--color-border)",
-          borderRadius: 8,
-          cursor: "pointer",
-        }}
-      >
-        {[5, 10, 20].map(n => <option key={n} value={n}>{n} / page</option>)}
-      </select>
-      <span style={{ fontSize: "0.82rem", color: "var(--color-text-muted)", whiteSpace: "nowrap" }}>
-        {formatRange(page, pageSize, total)}
+      <span style={{ fontSize: "0.9rem", color: "var(--color-text-muted)" }}>
+        Showing <strong style={{ color: "var(--color-text)" }}>{formatRange(page, pageSize, total)}</strong> of {total}
       </span>
-      <div style={{ display: "flex", gap: 2 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <span style={{ fontSize: "0.82rem", color: "var(--color-text-muted)", whiteSpace: "nowrap" }}>
+          Page {page} of {count}
+        </span>
         <button onClick={() => onPage(page - 1)} disabled={page <= 1} style={btnStyle(false)}>‹</button>
-        {pages.map(p => (
-          <button key={p} onClick={() => onPage(p)} style={btnStyle(p === page)}>{p}</button>
-        ))}
         <button onClick={() => onPage(page + 1)} disabled={page >= count} style={btnStyle(false)}>›</button>
       </div>
     </div>

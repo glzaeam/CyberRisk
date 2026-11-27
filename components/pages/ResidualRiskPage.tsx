@@ -30,11 +30,11 @@ function SeverityPill({ severity, score }: { severity: string; score: number }) 
 const riskRef = (r: Risk) => String((r as any).code ?? (r as any).ref ?? r.id);
 
 /* ---------- shared pieces ---------- */
-function Panel({ title, children, bodyGap = 14 }: { title: string; children: React.ReactNode; bodyGap?: number }) {
+function Panel({ title, children, bodyGap = 14, fullWidth = false }: { title: string; children: React.ReactNode; bodyGap?: number; fullWidth?: boolean }) {
   return (
-    <section className="neu-raised" style={{ borderRadius: 24, overflow: "hidden", alignSelf: "start", padding: 0 }}>
+    <section className="neu-raised" style={{ borderRadius: 24, overflow: "hidden", alignSelf: fullWidth ? "stretch" : "start", padding: 0 }}>
       <header style={{
-        padding: "18px 26px", fontSize: "1rem", fontWeight: 600,
+        padding: "18px 26px", fontSize: "1.1rem", fontWeight: 600,
         color: "var(--color-text, #18181b)",
         backgroundColor: "var(--color-surface-inset, #f7f7f8)",
         borderBottom: "1px solid var(--color-border, #eeeeef)",
@@ -151,24 +151,24 @@ export default function ResidualRiskPage() {
       {/* Risk appetite — admin only */}
       <RoleGate allow={["admin"]}>
         {appetite && (
-          <Panel title="Risk appetite" bodyGap={14}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-              <span style={{ fontSize: "1rem", color: "var(--color-text, #27272a)" }}>
+          <Panel title="Risk appetite" bodyGap={14} fullWidth>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24 }}>
+              <span style={{ fontSize: "1.12rem", color: "var(--color-text, #27272a)", flex: 1 }}>
                 Accept residual risk at or below: <strong>{appetiteScore}</strong>
               </span>
+              <input
+                type="range"
+                min={1}
+                max={25}
+                value={appetiteScore}
+                onChange={e => handleAppetiteChange(Number(e.target.value))}
+                aria-label="Maximum acceptable residual risk score"
+                style={{ width: "55%", height: 12, cursor: "pointer", accentColor: "#3f3f46" }}
+              />
               {appetiteSaving && (
                 <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted, #71717a)" }}>Saving…</span>
               )}
             </div>
-            <input
-              type="range"
-              min={1}
-              max={25}
-              value={appetiteScore}
-              onChange={e => handleAppetiteChange(Number(e.target.value))}
-              aria-label="Maximum acceptable residual risk score"
-              style={{ width: "100%", cursor: "pointer", accentColor: "#3f3f46" }}
-            />
           </Panel>
         )}
       </RoleGate>

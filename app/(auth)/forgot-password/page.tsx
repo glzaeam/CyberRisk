@@ -1,9 +1,14 @@
 "use client";
 import React, { useState } from "react";
-import Link from "next/link";
-import { AuthShell } from "@/components/layout/AuthShell";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import {
+  AuthSplit,
+  AuthForm,
+  AuthField,
+  AuthButton,
+  AuthTextLink,
+  AuthSuccess,
+  AuthNote,
+} from "@/components/layout/AuthSplit";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -29,50 +34,36 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <AuthShell title="Reset Password" subtitle="Enter your email and we'll send a reset link">
+    <AuthSplit
+      title="Reset password"
+      heading="Locked out?"
+      blurb="Enter your email and we'll send you a link to set a new password."
+    >
       {submitted ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "center", textAlign: "center" }}>
-          <div style={{ padding: "14px 20px", borderRadius: 12, backgroundColor: "rgba(34,197,94,0.1)", border: "1px solid rgba(34,197,94,0.2)" }}>
-            <p style={{ margin: 0, fontSize: "0.9rem", color: "#22C55E", fontWeight: 500 }}>
-              Check your email for a reset link.
-            </p>
-          </div>
-          <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--color-text-muted)" }}>
-            If you don&apos;t see it, check your spam folder.
-          </p>
-          <Link
-            href="/login"
-            style={{ fontSize: "0.85rem", color: "var(--color-text)", textDecoration: "underline" }}
-          >
-            Back to Login
-          </Link>
-        </div>
+        <>
+          <AuthSuccess>Check your email for a reset link.</AuthSuccess>
+          <AuthNote>If you don&apos;t see it, check your spam folder.</AuthNote>
+          <AuthTextLink href="/login">Back to log in</AuthTextLink>
+        </>
       ) : (
-        <form onSubmit={handleSubmit} noValidate style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <Input
-            label="Email Address"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            error={error}
-            placeholder="jane@example.com"
-          />
-
-          <Button type="submit" fullWidth loading={loading} style={{ marginTop: 4 }}>
-            Send Reset Link
-          </Button>
-
-          <div style={{ textAlign: "center" }}>
-            <Link
-              href="/login"
-              style={{ fontSize: "0.82rem", color: "var(--color-text-muted)", textDecoration: "underline" }}
-            >
-              Back to Login
-            </Link>
-          </div>
-        </form>
+        <>
+          <AuthForm onSubmit={handleSubmit}>
+            <AuthField
+              label="Email address"
+              type="email"
+              autoComplete="email"
+              placeholder="Enter email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              error={error}
+            />
+            <AuthButton type="submit" loading={loading} loadingText="Sending…">
+              Send reset link
+            </AuthButton>
+          </AuthForm>
+          <AuthTextLink href="/login">Back to log in</AuthTextLink>
+        </>
       )}
-    </AuthShell>
+    </AuthSplit>
   );
 }

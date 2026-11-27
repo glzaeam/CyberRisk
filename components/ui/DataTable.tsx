@@ -29,37 +29,46 @@ export function DataTable<T>({
   emptyHeading = "No data", emptyDesc, rowKey, rowLabel, onRowClick,
 }: DataTableProps<T>) {
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize] = useState(10);
 
   useEffect(() => { setPage(1); }, [data.length]);
 
   const slice = data.slice((page - 1) * pageSize, page * pageSize);
 
   const thStyle: React.CSSProperties = {
-    padding: "10px 14px",
+    padding: "14px 12px",
     textAlign: "center",
+    verticalAlign: "middle",
     fontSize: "0.72rem",
     fontWeight: 700,
-    color: "var(--color-text-muted)",
+    color: "var(--color-text)",
     textTransform: "uppercase",
-    letterSpacing: "0.07em",
+    letterSpacing: "0.08em",
     backgroundColor: "var(--color-surface-inset)",
-    borderBottom: "1px solid var(--color-border)",
+    borderBottom: "none",
     whiteSpace: "nowrap",
   };
   const tdStyle: React.CSSProperties = {
-    padding: "10px 14px",
+    padding: "18px 12px",
     textAlign: "center",
-    fontSize: "0.85rem",
+    verticalAlign: "middle",
+    fontSize: "0.92rem",
     color: "var(--color-text)",
-    borderBottom: "1px solid var(--color-border)",
+    borderTop: "1px solid var(--color-border)",
   };
 
   return (
     <div>
       {filterNode && <div style={{ marginBottom: 12 }}>{filterNode}</div>}
-      <div style={{ overflowX: "auto", borderRadius: "0.75rem", border: "1px solid var(--color-border)" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+      <div style={{
+        backgroundColor: "var(--color-surface)",
+        borderRadius: 24,
+        padding: 24,
+        boxShadow: "0 2px 8px rgba(0,0,0,0.05)",
+      }}>
+        <div style={{ borderRadius: 14, overflow: "hidden" }}>
+        <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 860 }}>
           <thead>
             <tr>
               {columns.map(c => (
@@ -123,9 +132,10 @@ export function DataTable<T>({
           pageSize={pageSize}
           total={data.length}
           onPage={setPage}
-          onPageSize={ps => { setPageSize(ps); setPage(1); }}
         />
       )}
+    </div>
+    </div>
     </div>
   );
 }

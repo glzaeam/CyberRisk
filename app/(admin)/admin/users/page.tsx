@@ -6,11 +6,14 @@ import { DataTable, Badge, Button, Modal, Input, Select, RoleGate } from "@/comp
 import type { Column } from "@/components/ui";
 import type { User } from "@/lib/types";
 import { formatDate, validateEmail, validatePassword } from "@/lib/utils";
+import { Search, UserX } from "lucide-react";
 
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
+  const [pendingActions, setPendingActions] = useState<Set<string>>(new Set());
+  const [search, setSearch] = useState("");
 
   const [newUser, setNewUser] = useState({ name: "", email: "", role: "analyst", password: "" });
   const [addErrors, setAddErrors] = useState<Record<string, string>>({});
@@ -26,23 +29,47 @@ export default function UsersPage() {
   };
 
   useEffect(() => { load(); }, []);
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      getUsers().then(setUsers).catch(() => undefined);
+    }, 5000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   const handleRoleChange = async (id: string, role: string) => {
+    const previousUsers = users;
+    setUsers(current => current.map(u => u.id === id ? { ...u, role: role as "admin" | "analyst" } : u));
+    setPendingActions(current => new Set(current).add(id));
     try {
       await updateUserRole(id, role as "admin" | "analyst");
-      load();
     } catch {
+      setUsers(previousUsers);
       alert("Failed to update user role.");
+    } finally {
+      setPendingActions(current => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
     }
   };
 
   const handleDeactivate = async (u: User) => {
     if (!window.confirm(`Deactivate user "${u.name}"? They will no longer be able to log in.`)) return;
+    const previousUsers = users;
+    setUsers(current => current.map(user => user.id === u.id ? { ...user, active: false } : user));
+    setPendingActions(current => new Set(current).add(u.id));
     try {
       await deactivateUser(u.id);
-      load();
     } catch {
+      setUsers(previousUsers);
       alert("Failed to deactivate user.");
+    } finally {
+      setPendingActions(current => {
+        const next = new Set(current);
+        next.delete(u.id);
+        return next;
+      });
     }
   };
 
@@ -85,7 +112,7 @@ export default function UsersPage() {
       key: "name",
       header: "Name",
       render: u => (
-        <span style={{ fontSize: "0.85rem", fontWeight: 500, color: "var(--color-text)", textAlign: "left", display: "block" }}>
+        <span style={{ fontSize: "0.85rem", fontWeight: 500, color: "var(--color-text)", display: "block" }}>
           {u.name}
         </span>
       ),
@@ -129,41 +156,61 @@ export default function UsersPage() {
     {
       key: "actions",
       header: "Actions",
-      width: "220px",
+      width: "120px",
       render: u => (
         <div style={{ display: "flex", gap: 8, justifyContent: "center", alignItems: "center" }}>
           <select
             value={u.role}
             onChange={e => handleRoleChange(u.id, e.target.value)}
-            disabled={currentSession?.userId === u.id}
+            disabled={currentSession?.userId === u.id || pendingActions.has(u.id)}
             title={currentSession?.userId === u.id ? "You cannot change your own role." : "Change role"}
             style={{
-              padding: "4px 8px", fontSize: "0.8rem",
+              width: 92,
+              padding: "6px 8px",
+              fontSize: "0.8rem",
               backgroundColor: "var(--color-surface-inset)",
               color: "var(--color-text)",
               border: "1px solid var(--color-border)",
-              borderRadius: 8, cursor: "pointer",
+              borderRadius: 8,
+              cursor: "pointer",
+              opacity: pendingActions.has(u.id) ? 0.6 : 1,
             }}
           >
             <option value="admin">Admin</option>
             <option value="analyst">Analyst</option>
           </select>
-          <Button
-            variant="ghost"
+          <button
+            type="button"
             onClick={() => handleDeactivate(u)}
-            disabled={!u.active || currentSession?.userId === u.id}
+            disabled={!u.active || currentSession?.userId === u.id || pendingActions.has(u.id)}
+            title={currentSession?.userId === u.id ? "You cannot deactivate your own account." : "Deactivate user"}
+            aria-label={currentSession?.userId === u.id ? "You cannot deactivate your own account" : `Deactivate ${u.name}`}
             style={{
-              fontSize: "0.75rem", padding: "4px 10px",
+              width: 34,
+              height: 34,
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
               color: "var(--color-risk-critical)",
+              backgroundColor: "var(--color-surface-inset)",
               border: "1px solid rgba(239,68,68,0.3)",
+              borderRadius: 8,
+              cursor: "pointer",
+              opacity: pendingActions.has(u.id) ? 0.6 : 1,
             }}
           >
-            Deactivate
-          </Button>
+            <UserX size={17} />
+          </button>
         </div>
       ),
     },
   ];
+
+  const filteredUsers = users.filter(user => {
+    const query = search.trim().toLowerCase();
+    return !query || [user.name, user.email, user.username, user.role]
+      .some(value => value.toLowerCase().includes(query));
+  });
 
   return (
     <RoleGate
@@ -176,13 +223,65 @@ export default function UsersPage() {
       }
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap", gap: 12 }}>
-          <Button onClick={() => setShowAdd(true)}>+ Add User</Button>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+          <div style={{ position: "relative", width: "100%", maxWidth: 480 }}>
+            <Search
+              size={16}
+              style={{
+                position: "absolute",
+                left: 16,
+                top: "50%",
+                transform: "translateY(-50%)",
+                color: "var(--color-text-muted)",
+              }}
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={event => setSearch(event.target.value)}
+              placeholder="Search by name, email or username..."
+              aria-label="Search users"
+              style={{
+                width: "100%",
+                height: 46,
+                padding: "0 16px 0 44px",
+                fontSize: "0.95rem",
+                color: "var(--color-text)",
+                backgroundColor: "var(--color-surface)",
+                border: "1px solid var(--color-border)",
+                borderRadius: 14,
+                outline: "none",
+                boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
+                boxSizing: "border-box",
+              }}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAdd(true)}
+            style={{
+              height: 46,
+              padding: "0 20px",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
+              borderRadius: 12,
+              border: "none",
+              backgroundColor: "#3f3f46",
+              color: "#fff",
+              fontSize: "0.95rem",
+              fontWeight: 500,
+              cursor: "pointer",
+              boxShadow: "0 4px 10px rgba(0,0,0,0.18)",
+            }}
+          >
+            + Add User
+          </button>
         </div>
 
         <DataTable
           columns={columns}
-          data={users}
+          data={filteredUsers}
           loading={loading}
           rowKey={u => u.id}
           emptyHeading="No users found"
