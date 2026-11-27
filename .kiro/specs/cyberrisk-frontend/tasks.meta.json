@@ -1,0 +1,360 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Scaffold the Next.js App Router project with TypeScript": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712244195
+      },
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712252930
+      },
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712722905
+      }
+    ],
+    "1.2 Install dependencies and configure Tailwind v4": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712245116
+      },
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712725730
+      },
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712919149
+      }
+    ],
+    "2.1 Define the `@theme` color token block in `app/globals.css`": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712245230
+      },
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712922258
+      },
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795713147854
+      }
+    ],
+    "2.2 Implement `.neu-raised`, `.neu-inset`, and `.neu-flat` utility classes": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712245305
+      },
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712925211
+      },
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795713150740
+      }
+    ],
+    "3.1 Create `lib/types.ts` with all shared types": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712245375
+      },
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795713154894
+      },
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795713191600
+      }
+    ],
+    "3.2 Implement `lib/utils.ts` helpers and derived-data functions": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712245428
+      },
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795713194865
+      },
+      {
+        "executionId": "b559d568-3b4c-496d-b325-35d1a078af44",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795716095019
+      }
+    ],
+    "3.3 Implement `lib/mock.ts` seed data and in-memory store": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712245504
+      },
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795713197612
+      },
+      {
+        "executionId": "b559d568-3b4c-496d-b325-35d1a078af44",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795716098656
+      }
+    ],
+    "3.4 Implement `lib/auth.ts` session management": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712245553
+      },
+      {
+        "executionId": "b559d568-3b4c-496d-b325-35d1a078af44",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795716234537
+      }
+    ],
+    "3.5 Implement `lib/api.ts` async data functions": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712245607
+      }
+    ],
+    "3.6 Set up Vitest with fast-check and React Testing Library": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712245659
+      }
+    ],
+    "4. Checkpoint - lib layer verified": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712245717
+      }
+    ],
+    "5.1 Implement `Button`, `Input`, and `Select`": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712245778
+      }
+    ],
+    "5.2 Implement `Badge` and `Card`": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712245828
+      }
+    ],
+    "5.3 Implement `StatCard` and `Modal`": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712245874
+      }
+    ],
+    "5.4 Implement `DataTable`, `Pagination`, and `EmptyState`": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712245925
+      }
+    ],
+    "6.1 Implement `RoleGate` and the \"No Access\" page": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712245979
+      }
+    ],
+    "6.2 Implement the shared `Sidebar` and `SidebarSection`": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246034
+      }
+    ],
+    "6.3 Implement `AdminLayout` and `AnalystLayout` with auth guards": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246085
+      }
+    ],
+    "7. Checkpoint - component library and RBAC verified": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246141
+      }
+    ],
+    "8.1 Implement `AuthShell` shared layout and the Login page": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246190
+      }
+    ],
+    "8.2 Implement the Sign-up and Forgot Password pages": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246241
+      }
+    ],
+    "9.1 Implement `DoughnutChart` and `BarChart` wrappers": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246294
+      }
+    ],
+    "9.2 Implement the Admin Dashboard (`/admin`)": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246349
+      }
+    ],
+    "9.3 Implement the Analyst Dashboard (`/analyst`)": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246429
+      }
+    ],
+    "10.1 Build the scanner form and results flow": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246478
+      }
+    ],
+    "10.2 Wire \"Add selected to Risk Register\"": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246525
+      }
+    ],
+    "11.1 Build the risks DataTable with search, filters, and details modal": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246575
+      }
+    ],
+    "11.2 Implement `AddRiskForm` with live score preview": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246625
+      }
+    ],
+    "11.3 Add Admin-gated delete action": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246677
+      }
+    ],
+    "12.1 Build the Recommended Fixes and Mitigation Plan tables": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246736
+      }
+    ],
+    "12.2 Implement plan add and inline updates": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246796
+      }
+    ],
+    "13.1 Build the residual risk table with role-gated controls": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246846
+      }
+    ],
+    "13.2 Implement accept/revoke and risk appetite configuration": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246897
+      }
+    ],
+    "14.1 Build the users table with inline role select and deactivate": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246947
+      }
+    ],
+    "14.2 Implement `AddUserForm` modal": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712246995
+      }
+    ],
+    "15.1 Build the How It Works page": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712247081
+      }
+    ],
+    "15.2 Verify code organization and route wiring": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712247133
+      }
+    ],
+    "16. Final checkpoint - all tests pass and app is wired": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712247178
+      }
+    ],
+    "1. Bootstrap Next.js project with TypeScript and Tailwind CSS v4": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795712919239
+      }
+    ],
+    "2. Implement design tokens and neumorphic utilities": [
+      {
+        "executionId": "be932a95-3fc7-479a-889e-2a7dde7c606f",
+        "chatSessionId": "sess_f26435fc-351c-4991-ac0f-b05ba7832bc3",
+        "timestamp": 1795713150798
+      }
+    ]
+  }
+}
