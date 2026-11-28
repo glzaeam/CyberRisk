@@ -2,7 +2,7 @@ import type { Role, Session } from "./types";
 
 export const SESSION_KEY = "cyberrisk.session";
 export const TOKEN_KEY = "cyberrisk.token";
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api";
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
