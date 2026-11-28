@@ -26,7 +26,8 @@ export function AuthSplit({ title, heading, blurb, children }: AuthSplitProps) {
 
         <section className={s.card}>
           <h1 className={s.title}>{title}</h1>
-         <Image src="/logo.png" alt="CyberRisk logo" width={140} height={140} priority unoptimized className={s.logo} />
+          <Image src="/logo.png" alt="CyberRisk logo" width={140} height={140} priority unoptimized className={s.logo} />
+          {children}
         </section>
       </div>
     </main>
