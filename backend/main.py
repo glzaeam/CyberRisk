@@ -24,6 +24,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.middleware("http")
+async def strip_api_prefix(request, call_next):
+    path = request.scope["path"]
+    if path == "/api" or path.startswith("/api/"):
+        request.scope["path"] = path[4:] or "/"
+    return await call_next(request)
+
 MAX_FAILS, LOCK_MIN = 5, 15
 DUE_DAYS = {"critical": 7, "high": 14, "medium": 30, "low": 60}
 LL_IMP = {"critical": (5, 5), "high": (4, 4), "medium": (3, 3), "low": (2, 2)}
