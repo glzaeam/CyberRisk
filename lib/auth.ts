@@ -1,7 +1,17 @@
 import type { Role, Session } from "./types";
-import { store, SESSION_KEY } from "./mock";
 
-export { SESSION_KEY };
+export const SESSION_KEY = "cyberrisk.session";
+export const TOKEN_KEY = "cyberrisk.token";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+export function getToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
 
 export function getSession(): Session | null {
   if (typeof window === "undefined") return null;
@@ -13,46 +23,59 @@ export function getSession(): Session | null {
   }
 }
 
-export function saveSession(session: Session): void {
-  if (typeof window !== "undefined") localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-}
-
-export async function login(username: string, password: string): Promise<Session> {
-  await new Promise(r => setTimeout(r, 300));
-  const all = [...store.users, ...store.registeredUsers];
-  const user = all.find(u => u.username === username && u.password === password && u.active);
-  if (!user) throw new Error("Invalid username or password.");
-  const session: Session = { userId: user.id, username: user.username, role: user.role, name: user.name };
-  saveSession(session);
-  return session;
-}
-
-export async function signup(name: string, email: string, password: string): Promise<Session> {
-  await new Promise(r => setTimeout(r, 300));
-  const all = [...store.users, ...store.registeredUsers];
-  if (all.find(u => u.email === email || u.username === email)) {
-    throw new Error("An account with this email already exists.");
-  }
-  const newUser = {
-    id: `user-${Date.now()}`,
-    username: email,
-    password,
-    name,
-    email,
-    role: "analyst" as Role,
-    active: true,
-    createdAt: new Date().toISOString(),
-  };
-  store.registeredUsers.push(newUser);
-  const session: Session = { userId: newUser.id, username: newUser.username, role: "analyst", name };
-  saveSession(session);
-  return session;
+export function saveSession(session: Session, token?: string): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  if (token) localStorage.setItem(TOKEN_KEY, token);
 }
 
 export function signOut(): void {
-  if (typeof window !== "undefined") localStorage.removeItem(SESSION_KEY);
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(TOKEN_KEY);
 }
 
 export function hasRole(role: Role): boolean {
   return getSession()?.role === role;
+}
+
+async function post(path: string, body: unknown) {
+  let res: Response;
+  try {
+    res = await fetch(API_URL + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Cannot reach the server. Is the backend running on " + API_URL + "?");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const d = (data as { detail?: unknown }).detail;
+    throw new Error(
+      typeof d === "string" ? d : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg).join(", ") : "Request failed"
+    );
+  }
+  return data;
+}
+
+export async function login(username: string, password: string): Promise<Session> {
+  const data = (await post("/auth/login", { username, password })) as {
+    token: string;
+    user: { id: string; username: string; role: Role; name: string };
+  };
+  const session: Session = {
+    userId: data.user.id,
+    username: data.user.username,
+    role: data.user.role,
+    name: data.user.name,
+  };
+  saveSession(session, data.token);
+  return session;
+}
+
+export async function signup(name: string, email: string, password: string): Promise<Session> {
+  await post("/auth/signup", { name, email, password });
+  return login(email, password); // sign-up always creates an Analyst
 }
