@@ -95,7 +95,7 @@ def run_scan(raw_url: str, importance: int):
     findings, passed = [], []
 
     def make_client(verify):
-        return httpx.Client(timeout=8, follow_redirects=False, verify=verify, headers={"User-Agent": UA})
+        return httpx.Client(timeout=20, follow_redirects=False, verify=verify, headers={"User-Agent": UA})
 
     verify = True
     try:
@@ -114,6 +114,8 @@ def run_scan(raw_url: str, importance: int):
                 raise ScanError("Could not reach that website.")
         else:
             raise ScanError("Could not reach that website.")
+    except httpx.TimeoutException:
+        raise ScanError("The website took too long to respond (over 20 seconds). Try again or use another site.")
     except httpx.HTTPError:
         raise ScanError("Could not reach that website.")
 

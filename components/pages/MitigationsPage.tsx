@@ -75,6 +75,9 @@ export default function MitigationsPage() {
   const [risks, setRisks] = useState<Risk[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
+  const [selectedSystem, setSelectedSystem] = useState<string | null>(null);
+  const [otherPage, setOtherPage] = useState(1);
+  const [otherSize, setOtherSize] = useState(5);
 
   const [addForm, setAddForm] = useState({
     title: "", description: "", riskId: "",
@@ -96,10 +99,39 @@ export default function MitigationsPage() {
 
   useEffect(() => { load(); }, []);
 
+  const ALL = "__all__";
+  const riskById = useMemo(() => new Map(risks.map(r => [r.id, r])), [risks]);
+  const systemOf = (m: Mitigation) => riskById.get(m.riskId)?.asset ?? "";
+
+  const systems = useMemo(() => Array.from(new Set(risks.map(r => r.asset).filter(Boolean))).sort(), [risks]);
+  const latestSystem = useMemo(() => {
+    if (risks.length === 0) return null;
+    return [...risks].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0].asset || null;
+  }, [risks]);
+  const activeSystem = selectedSystem ?? latestSystem ?? ALL;
+
+  const byPriority = (a: Mitigation, b: Mitigation) =>
+    (riskById.get(b.riskId)?.residualScore ?? 0) - (riskById.get(a.riskId)?.residualScore ?? 0) ||
+    b.controlsGain - a.controlsGain;
+
+  const planned = useMemo(() => mitigations.filter(m => m.status === "planned"), [mitigations]);
+
   const recommended = useMemo(
-    () => [...mitigations].filter(m => m.status === "planned").sort((a, b) => b.controlsGain - a.controlsGain),
-    [mitigations]
+    () => planned.filter(m => activeSystem === ALL || systemOf(m) === activeSystem).sort(byPriority),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [planned, activeSystem, riskById]
   );
+
+  const otherPending = useMemo(
+    () => planned.filter(m => activeSystem !== ALL && systemOf(m) !== activeSystem).sort(byPriority),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [planned, activeSystem, riskById]
+  );
+  const otherPages = Math.max(1, Math.ceil(otherPending.length / otherSize));
+  const otherPageSafe = Math.min(otherPage, otherPages);
+  const otherRows = otherPending.slice((otherPageSafe - 1) * otherSize, otherPageSafe * otherSize);
+  const otherFrom = otherPending.length === 0 ? 0 : (otherPageSafe - 1) * otherSize + 1;
+  const otherTo = Math.min(otherPageSafe * otherSize, otherPending.length);
 
   const plan = useMemo(
     () => mitigations.filter(m => m.status === "in_progress" || m.status === "done"),
@@ -155,7 +187,17 @@ export default function MitigationsPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap", gap: 12 }}>
+      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+        <div style={{ width: 260, maxWidth: "100%" }}>
+          <Select
+            value={activeSystem}
+            onChange={e => { setSelectedSystem(e.target.value); setOtherPage(1); }}
+            options={[
+              { value: ALL, label: "All systems" },
+              ...systems.map(s => ({ value: s, label: s })),
+            ]}
+          />
+        </div>
         <Button
           onClick={() => {
             setAddForm(form => ({ ...form, dueDate: form.dueDate || futureDate(14) }));
@@ -172,7 +214,7 @@ export default function MitigationsPage() {
           {loading ? (
             <EmptyState heading="Loading…" desc="" />
           ) : recommended.length === 0 ? (
-            <EmptyState heading="No planned mitigations" desc="All mitigations are in progress or done." />
+            <EmptyState heading="No planned mitigations for this system" desc="Scan a system and add its findings, or pick another system." />
           ) : (
             recommended.map((m, i) => (
               <div key={m.id} style={itemStyle}>
@@ -249,6 +291,92 @@ export default function MitigationsPage() {
           )}
         </Panel>
       </div>
+
+      {/* Other pending fixes (still Planned, other systems) */}
+      {!loading && otherPending.length > 0 && (
+        <section className="neu-raised" style={{ borderRadius: 24, overflow: "hidden", padding: 0 }}>
+          <header style={{
+            padding: "18px 26px", fontSize: "1rem", fontWeight: 600,
+            color: "var(--color-text)", backgroundColor: "var(--color-surface-inset)",
+            borderBottom: "1px solid var(--color-border)",
+          }}>
+            Other pending fixes ({otherPending.length})
+          </header>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "center", fontSize: "0.9rem" }}>
+              <thead>
+                <tr style={{ color: "var(--color-text-muted)", fontSize: "0.75rem", letterSpacing: "0.06em", textTransform: "uppercase" }}>
+                  {["Fix", "For", "System", "Controls gain", ""].map(h => (
+                    <th key={h} style={{ padding: "14px 16px", fontWeight: 600, textAlign: "center" }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {otherRows.map(m => (
+                  <tr key={m.id} style={{ borderTop: "1px solid var(--color-border)", color: "var(--color-text)" }}>
+                    <td style={{ padding: "14px 16px", textAlign: "center" }}>{m.title}</td>
+                    <td style={{ padding: "14px 16px", textAlign: "center" }}>{riskName(m.riskId)}</td>
+                    <td style={{ padding: "14px 16px", textAlign: "center" }}>{systemOf(m) || "–"}</td>
+                    <td style={{ padding: "14px 16px", textAlign: "center" }}>{gainPercent(m.controlsGain)}</td>
+                    <td style={{ padding: "14px 16px", textAlign: "center" }}>
+                      <button
+                        type="button"
+                        aria-label={`Add "${m.title}" to plan`}
+                        title="Add to plan"
+                        onClick={() => handlePromote(m)}
+                        style={{
+                          width: 36, height: 36, display: "inline-grid", placeItems: "center",
+                          borderRadius: 10, border: "none", cursor: "pointer",
+                          backgroundColor: "var(--color-surface-raised)", color: "var(--color-text)",
+                        }}
+                      >
+                        <PlusIcon />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div style={{
+            display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 16, flexWrap: "wrap",
+            padding: "14px 24px", borderTop: "1px solid var(--color-border)",
+            color: "var(--color-text-muted)", fontSize: "0.85rem",
+          }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              Rows per page
+              <select
+                value={otherSize}
+                onChange={e => { setOtherSize(Number(e.target.value)); setOtherPage(1); }}
+                style={{
+                  padding: "4px 8px", borderRadius: 8, cursor: "pointer",
+                  color: "var(--color-text)", backgroundColor: "var(--color-surface-inset)",
+                  border: "1px solid var(--color-border)",
+                }}
+              >
+                {[5, 10, 20].map(n => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            <span>{otherFrom}–{otherTo} of {otherPending.length}</span>
+            <button type="button" disabled={otherPageSafe <= 1} onClick={() => setOtherPage(otherPageSafe - 1)}
+              style={{
+                padding: "6px 14px", borderRadius: 10, border: "1px solid var(--color-border)", cursor: "pointer",
+                color: "var(--color-text)", backgroundColor: "var(--color-surface-raised)",
+                opacity: otherPageSafe <= 1 ? 0.4 : 1,
+              }}>
+              Previous
+            </button>
+            <button type="button" disabled={otherPageSafe >= otherPages} onClick={() => setOtherPage(otherPageSafe + 1)}
+              style={{
+                padding: "6px 14px", borderRadius: 10, border: "1px solid var(--color-border)", cursor: "pointer",
+                color: "var(--color-text)", backgroundColor: "var(--color-surface-raised)",
+                opacity: otherPageSafe >= otherPages ? 0.4 : 1,
+              }}>
+              Next
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Add Mitigation Modal */}
       <Modal open={showAdd} onClose={() => { setShowAdd(false); setAddErrors({}); }} title="Add Mitigation" maxWidth={520}>
