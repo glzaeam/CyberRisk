@@ -1,7 +1,10 @@
+import json
 import os
 import re
+import time
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
@@ -70,6 +73,8 @@ def mit_out(m):
         "status": m["status"], "dueDate": m["due_date"] or "", "effort": m["effort"],
         "riskReduction": m["risk_reduction"], "controlsGain": m["controls_gain"],
         "assignedTo": m["assigned_to"],
+        "approval": m["approval"], "submittedBy": m["submitted_by"], "submittedAt": m["submitted_at"],
+        "reviewedBy": m["reviewed_by"], "reviewedAt": m["reviewed_at"], "reviewNote": m["review_note"],
     }
 
 
@@ -139,6 +144,13 @@ def load_user(data=Depends(current_user), conn=Depends(db)):
 def require_admin(u=Depends(load_user)):
     if u["role"] != "admin":
         raise HTTPException(403, "Only an Admin can do this")
+    return u
+
+
+def require_analyst(u=Depends(load_user)):
+    # The Admin side is for review and approval only; day-to-day work belongs to Analysts.
+    if u["role"] != "analyst":
+        raise HTTPException(403, "Only an Analyst can do this. Admins review and approve.")
     return u
 
 
@@ -225,7 +237,11 @@ class RiskPatch(BaseModel):
 @app.get("/risks")
 def list_risks(u=Depends(load_user), conn=Depends(db)):
     rows = conn.execute("SELECT * FROM risks").fetchall()
-    return sorted((risk_out(conn, r) for r in rows), key=lambda r: -r["residualScore"])
+    # newest first (a risk that was just added or approved appears at the top of the table)
+    def num(r):
+        m = re.match(r"^R-(\d+)$", r["id"])
+        return int(m.group(1)) if m else 0
+    return sorted((risk_out(conn, r) for r in rows), key=lambda r: (r["createdAt"] or "", num(r)), reverse=True)
 
 
 @app.post("/risks", status_code=201)
@@ -308,12 +324,13 @@ def set_appetite(body: AppetiteIn, u=Depends(require_admin), conn=Depends(db)):
     return appetite(conn)
 
 
-# ---------- mitigations (every mitigation is part of the plan) ----------
+# ---------- mitigations: Analyst proposes -> Admin approves -> Analyst carries out ----------
+# approval: suggested (from a scan) -> pending (Analyst submitted) -> approved / rejected (Admin)
+# status:   planned -> in_progress (when the Admin approves) -> done (Analyst finishes)
 class MitIn(BaseModel):
     riskId: str
     title: str = Field(min_length=1)
     description: str = ""
-    status: str = Field(default="planned", pattern="^(planned|in_progress|done)$")
     dueDate: str = ""
     effort: int = Field(default=2, ge=1, le=5)
     riskReduction: int = Field(default=50, ge=0, le=100)
@@ -332,6 +349,16 @@ class MitPatch(BaseModel):
     assignedTo: Optional[str] = None
 
 
+class IdsIn(BaseModel):
+    ids: List[str] = Field(min_length=1)
+
+
+class ReviewIn(BaseModel):
+    ids: List[str] = Field(min_length=1)
+    action: str = Field(pattern="^(approve|reject)$")
+    note: str = ""
+
+
 def get_mit(conn, mid):
     m = conn.execute("SELECT * FROM mitigations WHERE id=?", (mid,)).fetchone()
     if not m:
@@ -345,95 +372,271 @@ def list_mitigations(u=Depends(load_user), conn=Depends(db)):
 
 
 @app.post("/mitigations", status_code=201)
-def add_mitigation(body: MitIn, u=Depends(load_user), conn=Depends(db)):
+def add_mitigation(body: MitIn, u=Depends(require_analyst), conn=Depends(db)):
     get_risk(conn, body.riskId)
     mid = next_id(conn, "mitigations", "M")
     due = body.dueDate or (datetime.now(timezone.utc) + timedelta(days=30)).date().isoformat()
     conn.execute(
-        "INSERT INTO mitigations(id,risk_id,title,description,status,due_date,effort,risk_reduction,controls_gain,assigned_to) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?)",
-        (mid, body.riskId, body.title.strip(), body.description, body.status, due, body.effort,
-         body.riskReduction, body.controlsGain, body.assignedTo),
+        "INSERT INTO mitigations(id,risk_id,title,description,status,due_date,effort,risk_reduction,controls_gain,"
+        "assigned_to,approval,submitted_by,submitted_at) VALUES (?,?,?,?,'planned',?,?,?,?,?,'pending',?,?)",
+        (mid, body.riskId, body.title.strip(), body.description, due, body.effort,
+         body.riskReduction, body.controlsGain, body.assignedTo or str(u["id"]), u["username"], now()),
     )
-    refresh_status(conn, body.riskId)
-    log(conn, u, "MITIGATION_ADDED", f"{mid} — {body.title.strip()}")
+    log(conn, u, "MITIGATION_SUBMITTED", f"{mid} — {body.title.strip()}")
     return mit_out(get_mit(conn, mid))
 
 
+@app.post("/mitigations/submit")
+def submit_mitigations(body: IdsIn, u=Depends(require_analyst), conn=Depends(db)):
+    """Analyst sends suggested (or rejected) fixes to the Admin for approval."""
+    updated, skipped = [], []
+    for mid in dict.fromkeys(body.ids):
+        m = get_mit(conn, mid)
+        if m["approval"] not in ("suggested", "rejected"):
+            skipped.append(mid)
+            continue
+        conn.execute(
+            "UPDATE mitigations SET approval='pending', status='planned', submitted_by=?, submitted_at=?, "
+            "reviewed_by=NULL, reviewed_at=NULL, review_note=NULL WHERE id=?",
+            (u["username"], now(), mid),
+        )
+        log(conn, u, "MITIGATION_SUBMITTED", f"{mid} — {m['title'][:60]}")
+        updated.append(mit_out(get_mit(conn, mid)))
+    return {"updated": updated, "skipped": skipped}
+
+
+@app.post("/mitigations/review")
+def review_mitigations(body: ReviewIn, u=Depends(require_admin), conn=Depends(db)):
+    """Admin approves (fix becomes In Progress) or rejects (back to the Analyst) pending fixes."""
+    note = body.note.strip()
+    if body.action == "reject" and len(note) < 3:
+        raise HTTPException(400, "Write a short reason for rejecting")
+    updated, skipped = [], []
+    for mid in dict.fromkeys(body.ids):
+        m = get_mit(conn, mid)
+        if m["approval"] != "pending":
+            skipped.append(mid)
+            continue
+        if body.action == "approve":
+            conn.execute("UPDATE mitigations SET approval='approved', status='in_progress', reviewed_by=?, "
+                         "reviewed_at=?, review_note=? WHERE id=?", (u["username"], now(), note or None, mid))
+            log(conn, u, "MITIGATION_APPROVED", f"{mid} — {m['title'][:60]}")
+        else:
+            conn.execute("UPDATE mitigations SET approval='rejected', status='planned', reviewed_by=?, "
+                         "reviewed_at=?, review_note=? WHERE id=?", (u["username"], now(), note, mid))
+            log(conn, u, "MITIGATION_REJECTED", f"{mid} — {m['title'][:60]}")
+        refresh_status(conn, m["risk_id"])
+        updated.append(mit_out(get_mit(conn, mid)))
+    return {"updated": updated, "skipped": skipped}
+
+
 @app.patch("/mitigations/{mid}")
-def update_mitigation(mid: str, body: MitPatch, u=Depends(load_user), conn=Depends(db)):
+def update_mitigation(mid: str, body: MitPatch, u=Depends(require_analyst), conn=Depends(db)):
     m = get_mit(conn, mid)
+    data = body.model_dump(exclude_none=True)
+    new_status = data.get("status")
+    if new_status and new_status != m["status"]:
+        if m["approval"] != "approved":
+            raise HTTPException(400, "This fix must be approved by an Admin before its status can change")
+        if new_status == "planned":
+            raise HTTPException(400, "An approved fix cannot go back to Planned")
     cols = {"title": "title", "description": "description", "status": "status", "dueDate": "due_date",
             "effort": "effort", "riskReduction": "risk_reduction", "controlsGain": "controls_gain",
             "assignedTo": "assigned_to"}
-    for k, v in body.model_dump(exclude_none=True).items():
+    for k, v in data.items():
         conn.execute(f"UPDATE mitigations SET {cols[k]}=? WHERE id=?", (v, mid))
     refresh_status(conn, m["risk_id"])
     log(conn, u, "MITIGATION_UPDATED", mid)
     return mit_out(get_mit(conn, mid))
 
 
-# ---------- scanner ----------
+# ---------- scanner: Analyst scans -> Analyst submits findings -> Admin approves -> becomes a risk ----------
 class ScanIn(BaseModel):
     url: str
     importance: int = Field(default=3, ge=1, le=5)
     permission: bool = False
 
 
-class AddFindingsIn(BaseModel):
-    findings: List[dict]
+def register_keys(conn):
+    return {(r["name"], r["asset"]) for r in conn.execute("SELECT name, asset FROM risks").fetchall()}
+
+
+def counts_for(conn, scan_id):
+    rows = conn.execute("SELECT status, COUNT(*) AS c FROM scan_findings WHERE scan_id=? GROUP BY status", (scan_id,)).fetchall()
+    c = {"new": 0, "pending": 0, "approved": 0, "rejected": 0}
+    for r in rows:
+        c[r["status"]] = r["c"]
+    c["total"] = sum(c.values())
+    return c
+
+
+def scan_out(conn, s):
+    return {
+        "id": s["id"], "url": s["url"], "host": s["host"], "importance": s["importance"],
+        "scannedBy": s["username"] or "", "scannedAt": s["created_at"], "durationMs": s["duration_ms"] or 0,
+        "passed": json.loads(s["passed"] or "[]"), "counts": counts_for(conn, s["id"]),
+    }
+
+
+def finding_out(f, scan, registry):
+    fixes = json.loads(f["fixes"] or "[]")
+    return {
+        "id": f["id"], "scanId": f["scan_id"], "templateId": "", "url": scan["url"], "host": scan["host"],
+        "priority": f["priority"], "riskName": f["name"], "attackType": f["attack_type"],
+        "severity": f["severity"], "evidence": f["evidence"],
+        "suggestedFix": fixes[0] if fixes else "", "fixes": fixes,
+        "status": f["status"], "submittedBy": f["submitted_by"], "submittedAt": f["submitted_at"],
+        "reviewedBy": f["reviewed_by"], "reviewedAt": f["reviewed_at"], "reviewNote": f["review_note"],
+        "riskId": f["risk_id"], "scannedBy": scan["username"] or "", "scannedAt": scan["created_at"],
+        "alreadyInRegister": (f["name"], scan["host"]) in registry,
+    }
+
+
+def get_scan(conn, sid):
+    s = conn.execute("SELECT * FROM scans WHERE id=?", (sid,)).fetchone()
+    if not s:
+        raise HTTPException(404, "Scan not found")
+    return s
+
+
+def get_finding(conn, fid):
+    f = conn.execute("SELECT * FROM scan_findings WHERE id=?", (fid,)).fetchone()
+    if not f:
+        raise HTTPException(404, "Finding not found")
+    return f
 
 
 @app.post("/scan")
-def scan(body: ScanIn, u=Depends(load_user), conn=Depends(db)):
+def scan(body: ScanIn, u=Depends(require_analyst), conn=Depends(db)):
     if not body.permission:
         raise HTTPException(400, "You must confirm you own this system or have permission to test it")
+    t0 = time.perf_counter()
     try:
         result = scanner.run_scan(body.url, body.importance)
     except scanner.ScanError as e:
         raise HTTPException(400, str(e))
-    log(conn, u, "SCAN_RUN", result["url"])
+    ms = int((time.perf_counter() - t0) * 1000)
+    host = urlparse(result["url"]).hostname or result["url"]
+    sid = next_id(conn, "scans", "S")
+    conn.execute(
+        "INSERT INTO scans(id,url,host,importance,user_id,username,created_at,duration_ms,passed) VALUES (?,?,?,?,?,?,?,?,?)",
+        (sid, result["url"], host, body.importance, u["id"], u["username"], now(), ms, json.dumps(result.get("passed", []))),
+    )
     for f in result["findings"]:
-        f["templateId"] = ""
-    return result["findings"]
-
-
-@app.post("/scan/add")
-def add_findings(body: AddFindingsIn, u=Depends(load_user), conn=Depends(db)):
-    added = []
-    for f in body.findings:
-        sev = f.get("severity")
-        name = str(f.get("riskName", "")).strip()
-        if sev not in LL_IMP or not name:
-            continue
-        url = str(f.get("url", ""))
-        try:
-            from urllib.parse import urlparse
-            host = urlparse(url if url.startswith("http") else "https://" + url).hostname or url
-        except Exception:
-            host = url
-        if conn.execute("SELECT 1 FROM risks WHERE name=? AND asset=?", (name, host)).fetchone():
-            continue  # already in the register
-        lk, im = LL_IMP[sev]
-        rid = next_id(conn, "risks", "R")
+        fid = next_id(conn, "scan_findings", "SF")
         conn.execute(
-            "INSERT INTO risks(id,name,description,asset,category,source_url,likelihood,impact,asset_value,control_strength,status,owner_id,created_at) "
-            "VALUES (?,?,?,?,?,?,?,?,?,2,'open',?,?)",
-            (rid, name, str(f.get("evidence", "")), host, str(f.get("attackType", "Other")), url, lk, im, 3, u["id"], now()),
+            "INSERT INTO scan_findings(id,scan_id,priority,name,attack_type,severity,evidence,fixes,status) "
+            "VALUES (?,?,?,?,?,?,?,?,'new')",
+            (fid, sid, f.get("priority", 1), f["riskName"], f["attackType"], f["severity"], f["evidence"],
+             json.dumps(f.get("fixes") or [f["suggestedFix"]])),
         )
-        log(conn, u, "RISK_CREATED", f"{rid} — {name}")
-        due = (datetime.now(timezone.utc) + timedelta(days=DUE_DAYS[sev])).date().isoformat()
-        fixes = f.get("fixes") or ([f["suggestedFix"]] if f.get("suggestedFix") else [])
-        for fx in fixes[:3]:
-            mid = next_id(conn, "mitigations", "M")
-            conn.execute(
-                "INSERT INTO mitigations(id,risk_id,title,description,status,due_date,effort,risk_reduction,controls_gain,assigned_to) "
-                "VALUES (?,?,?,?,'planned',?,2,60,2,?)",
-                (mid, rid, str(fx)[:120], str(fx), due, str(u["id"])),
-            )
-            log(conn, u, "MITIGATION_ADDED", f"{mid} — {str(fx)[:60]}")
-        added.append(risk_out(conn, get_risk(conn, rid)))
-    return added
+    log(conn, u, "SCAN_RUN", f"{sid} — {result['url']} ({len(result['findings'])} findings)")
+    s = get_scan(conn, sid)
+    reg = register_keys(conn)
+    rows = conn.execute("SELECT * FROM scan_findings WHERE scan_id=? ORDER BY priority", (sid,)).fetchall()
+    return {
+        "scan": scan_out(conn, s), "findings": [finding_out(r, s, reg) for r in rows],
+        "notes": result.get("notes", []), "httpStatus": result.get("status"),
+    }
+
+
+@app.get("/scans")
+def list_scans(u=Depends(load_user), conn=Depends(db)):
+    rows = conn.execute("SELECT * FROM scans ORDER BY created_at DESC").fetchall()
+    return [scan_out(conn, s) for s in rows]
+
+
+@app.get("/scans/{sid}")
+def scan_detail(sid: str, u=Depends(load_user), conn=Depends(db)):
+    s = get_scan(conn, sid)
+    reg = register_keys(conn)
+    rows = conn.execute("SELECT * FROM scan_findings WHERE scan_id=? ORDER BY priority", (sid,)).fetchall()
+    return {"scan": scan_out(conn, s), "findings": [finding_out(r, s, reg) for r in rows]}
+
+
+@app.get("/scan-findings")
+def list_findings(status: Optional[str] = None, u=Depends(load_user), conn=Depends(db)):
+    if status and status not in ("new", "pending", "approved", "rejected"):
+        raise HTTPException(400, "Unknown status")
+    scans = {s["id"]: s for s in conn.execute("SELECT * FROM scans").fetchall()}
+    reg = register_keys(conn)
+    if status:
+        rows = conn.execute("SELECT * FROM scan_findings WHERE status=?", (status,)).fetchall()
+    else:
+        rows = conn.execute("SELECT * FROM scan_findings").fetchall()
+    out = [finding_out(r, scans[r["scan_id"]], reg) for r in rows if r["scan_id"] in scans]
+    return sorted(out, key=lambda f: (f["scannedAt"], -f["priority"]), reverse=True)
+
+
+@app.post("/scan-findings/submit")
+def submit_findings(body: IdsIn, u=Depends(require_analyst), conn=Depends(db)):
+    """Analyst sends scan findings to the Admin. Nothing enters the Risk Register yet."""
+    updated, skipped = [], []
+    reg = register_keys(conn)
+    for fid in dict.fromkeys(body.ids):
+        f = get_finding(conn, fid)
+        if f["status"] not in ("new", "rejected"):
+            skipped.append(fid)
+            continue
+        conn.execute(
+            "UPDATE scan_findings SET status='pending', submitted_by=?, submitted_at=?, reviewed_by=NULL, "
+            "reviewed_at=NULL, review_note=NULL WHERE id=?", (u["username"], now(), fid))
+        log(conn, u, "FINDING_SUBMITTED", f"{fid} — {f['name']}")
+        updated.append(finding_out(get_finding(conn, fid), get_scan(conn, f["scan_id"]), reg))
+    return {"updated": updated, "skipped": skipped}
+
+
+def create_risk_from_finding(conn, f, scan, admin):
+    """Turns an approved finding into a risk (and up to 3 suggested fixes) in the register."""
+    existing = conn.execute("SELECT id FROM risks WHERE name=? AND asset=?", (f["name"], scan["host"])).fetchone()
+    if existing:
+        return existing["id"], False
+    lk, im = LL_IMP[f["severity"]]
+    owner = scan["user_id"] or admin["id"]
+    rid = next_id(conn, "risks", "R")
+    conn.execute(
+        "INSERT INTO risks(id,name,description,asset,category,source_url,likelihood,impact,asset_value,control_strength,"
+        "status,owner_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,2,'open',?,?)",
+        (rid, f["name"], f["evidence"], scan["host"], f["attack_type"], scan["url"], lk, im, scan["importance"], owner, now()),
+    )
+    log(conn, admin, "RISK_CREATED", f"{rid} — {f['name']}")
+    due = (datetime.now(timezone.utc) + timedelta(days=DUE_DAYS[f["severity"]])).date().isoformat()
+    for fx in json.loads(f["fixes"] or "[]")[:3]:
+        mid = next_id(conn, "mitigations", "M")
+        conn.execute(
+            "INSERT INTO mitigations(id,risk_id,title,description,status,due_date,effort,risk_reduction,controls_gain,assigned_to,approval) "
+            "VALUES (?,?,?,?,'planned',?,2,60,2,?,'suggested')",
+            (mid, rid, str(fx)[:120], str(fx), due, str(owner)),
+        )
+    return rid, True
+
+
+@app.post("/scan-findings/review")
+def review_findings(body: ReviewIn, u=Depends(require_admin), conn=Depends(db)):
+    """Admin approves (finding becomes a risk in the register) or rejects submitted findings."""
+    note = body.note.strip()
+    if body.action == "reject" and len(note) < 3:
+        raise HTTPException(400, "Write a short reason for rejecting")
+    updated, skipped, new_risks = [], [], []
+    for fid in dict.fromkeys(body.ids):
+        f = get_finding(conn, fid)
+        if f["status"] != "pending":
+            skipped.append(fid)
+            continue
+        scan_row = get_scan(conn, f["scan_id"])
+        if body.action == "approve":
+            rid, created = create_risk_from_finding(conn, f, scan_row, u)
+            conn.execute("UPDATE scan_findings SET status='approved', reviewed_by=?, reviewed_at=?, review_note=?, risk_id=? WHERE id=?",
+                         (u["username"], now(), note or None, rid, fid))
+            log(conn, u, "FINDING_APPROVED", f"{fid} → {rid}")
+            if created:
+                new_risks.append(risk_out(conn, get_risk(conn, rid)))
+        else:
+            conn.execute("UPDATE scan_findings SET status='rejected', reviewed_by=?, reviewed_at=?, review_note=? WHERE id=?",
+                         (u["username"], now(), note, fid))
+            log(conn, u, "FINDING_REJECTED", f"{fid} — {f['name']}")
+        updated.append(finding_out(get_finding(conn, fid), scan_row, register_keys(conn)))
+    return {"updated": updated, "skipped": skipped, "risks": new_risks}
 
 
 # ---------- users (admin) ----------

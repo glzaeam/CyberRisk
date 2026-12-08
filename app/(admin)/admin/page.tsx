@@ -6,13 +6,14 @@ import { severityDistribution, topRisks, formatDate } from "@/lib/utils";
 import { StatCard, Card, Badge } from "@/components/ui";
 import { DoughnutChart } from "@/components/charts/DoughnutChart";
 import { BarChart } from "@/components/charts/BarChart";
-import type { Risk, Mitigation, AuditEntry } from "@/lib/types";
+import type { Risk, AuditEntry } from "@/lib/types";
+import type { ApprovalMitigation } from "@/lib/approval-types";
 
 const SEVERITY_COLORS = ["#22C55E", "#F59E0B", "#F97316", "#EF4444"];
 
 export default function AdminDashboard() {
   const [risks, setRisks] = useState<Risk[]>([]);
-  const [mitigations, setMitigations] = useState<Mitigation[]>([]);
+  const [mitigations, setMitigations] = useState<ApprovalMitigation[]>([]);
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -41,6 +42,7 @@ export default function AdminDashboard() {
   const top5 = topRisks(risks, 5);
   const accepted = risks.filter(r => r.accepted);
   const openMitigations = mitigations.filter(m => m.status !== "done");
+  const awaiting = mitigations.filter(m => m.approval === "pending").length;
   const criticalRisks = risks.filter(r => r.residualSeverity === "critical");
   const recentActivity = auditLog.slice(0, 10);
 
@@ -53,6 +55,7 @@ export default function AdminDashboard() {
       {/* Stat cards */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 }}>
         <StatCard label="Total Risks" value={risks.length} icon={<AlertTriangle size={20} />} />
+        <StatCard label="Awaiting Approval" value={awaiting} icon={<CheckSquare size={20} />} />
         <StatCard label="Open Mitigations" value={openMitigations.length} icon={<CheckSquare size={20} />} />
         <StatCard label="Accepted Risks" value={accepted.length} icon={<ShieldCheck size={20} />} />
         <StatCard label="Critical Risks" value={criticalRisks.length} icon={<TrendingDown size={20} />} />
@@ -71,7 +74,7 @@ export default function AdminDashboard() {
           {categories.length > 0 ? (
             <BarChart
               labels={categories}
-              datasets={[{ label: "Risks", data: catCounts, color: "#F59E0B" }]}
+              datasets={[{ label: "Risks", data: catCounts }]}
             />
           ) : (
             <p style={{ color: "var(--color-text-muted)", fontSize: "0.85rem", textAlign: "center" }}>No data</p>

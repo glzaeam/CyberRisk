@@ -15,7 +15,8 @@ ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip, Legend);
 interface BarDataset {
   label: string;
   data: number[];
-  color: string;
+  /** Optional. Falls back to the grey ramp below. */
+  color?: string;
 }
 
 interface BarChartProps {
@@ -23,6 +24,11 @@ interface BarChartProps {
   datasets: BarDataset[];
   height?: number;
 }
+
+const GREY_RAMP = ["#333333", "#444444", "#666666", "#999999", "#B3B3B3", "#CCCCCC"];
+
+const TEXT_MUTED = "#8A8A8A";
+const GRID = "rgba(255, 255, 255, 0.06)";
 
 export function BarChart({ labels, datasets, height = 260 }: BarChartProps) {
   return (
@@ -33,27 +39,61 @@ export function BarChart({ labels, datasets, height = 260 }: BarChartProps) {
           datasets: datasets.map(d => ({
             label: d.label,
             data: d.data,
-            backgroundColor: d.color,
-            borderRadius: 6,
+            backgroundColor: d.color ?? d.data.map((_, barIndex) => GREY_RAMP[barIndex % GREY_RAMP.length]),
+            hoverBackgroundColor: "#FFFFFF",
+            borderRadius: { topLeft: 6, topRight: 6, bottomLeft: 0, bottomRight: 0 },
+            borderSkipped: false,
+            maxBarThickness: 28,
+            categoryPercentage: 0.7,
+            barPercentage: 0.9,
           })),
         }}
         options={{
           maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          animation: { duration: 500, easing: "easeOutQuart" },
           plugins: {
             legend: {
               position: "bottom",
-              labels: { color: "#A3A3A3" },
+              align: "start",
+              labels: {
+                color: TEXT_MUTED,
+                usePointStyle: true,
+                pointStyle: "circle",
+                boxWidth: 6,
+                boxHeight: 6,
+                padding: 16,
+                font: { size: 12 },
+              },
+            },
+            tooltip: {
+              backgroundColor: "#171717",
+              borderColor: "#2E2E2E",
+              borderWidth: 1,
+              titleColor: "#F5F5F5",
+              bodyColor: "#BDBDBD",
+              padding: 10,
+              cornerRadius: 8,
+              boxPadding: 4,
+              usePointStyle: true,
             },
           },
           scales: {
             x: {
-              ticks: { color: "#A3A3A3" },
+              border: { display: false },
               grid: { display: false },
+              ticks: { color: TEXT_MUTED, font: { size: 12 }, padding: 8 },
             },
             y: {
-              ticks: { color: "#A3A3A3" },
-              grid: { color: "#3A3A3A" },
               beginAtZero: true,
+              border: { display: false },
+              grid: { color: GRID },
+              ticks: {
+                color: TEXT_MUTED,
+                font: { size: 12 },
+                padding: 8,
+                maxTicksLimit: 5,
+              },
             },
           },
         }}

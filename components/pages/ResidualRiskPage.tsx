@@ -6,10 +6,10 @@ import { RoleGate, Button, Modal, Input } from "@/components/ui";
 import type { Risk, RiskAppetite } from "@/lib/types";
 
 const severityStyle: Record<string, { bg: string; color: string }> = {
-  critical: { bg: "#3f3f46", color: "#ffffff" },
-  high: { bg: "#a1a1aa", color: "#27272a" },
-  medium: { bg: "#d4d4d8", color: "#27272a" },
-  low: { bg: "#f1f1f3", color: "#52525b" },
+  critical: { bg: "rgba(239,68,68,0.15)", color: "#ef4444" },
+  high: { bg: "rgba(249,115,22,0.15)", color: "#f97316" },
+  medium: { bg: "rgba(245,158,11,0.15)", color: "#f59e0b" },
+  low: { bg: "rgba(34,197,94,0.15)", color: "#22c55e" },
 };
 
 function capitalize(s: string) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }

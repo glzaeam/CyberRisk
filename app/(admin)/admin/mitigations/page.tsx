@@ -1,5 +1,5 @@
-import MitigationsPage from "@/components/pages/MitigationsPage";
+import AdminMitigationsPage from "@/components/pages/AdminMitigationsPage";
 
 export default function Page() {
-  return <MitigationsPage />;
+  return <AdminMitigationsPage />;
 }

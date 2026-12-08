@@ -1,8 +1,10 @@
 "use client";
 import React, { useEffect, useState, useMemo } from "react";
-import { getMitigations, getRisks, updateMitigation, addMitigationToPlan } from "@/lib/api";
+import { getMitigations, getRisks, updateMitigation, addMitigationToPlan, submitMitigations } from "@/lib/api";
 import { Button, Modal, Input, Select } from "@/components/ui";
 import type { Mitigation, Risk } from "@/lib/types";
+import type { ApprovalMitigation } from "@/lib/approval-types";
+import { Pill } from "./approval-ui";
 
 function futureDate(days: number): string {
   return new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
@@ -71,7 +73,7 @@ function EmptyState({ heading, desc }: { heading: string; desc: string }) {
 }
 
 export default function MitigationsPage() {
-  const [mitigations, setMitigations] = useState<Mitigation[]>([]);
+  const [mitigations, setMitigations] = useState<ApprovalMitigation[]>([]);
   const [risks, setRisks] = useState<Risk[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
@@ -101,8 +103,9 @@ export default function MitigationsPage() {
 
   const ALL = "__all__";
   const riskById = useMemo(() => new Map(risks.map(r => [r.id, r])), [risks]);
-  const systemOf = (m: Mitigation) => riskById.get(m.riskId)?.asset ?? "";
+  const systemOf = (m: ApprovalMitigation) => riskById.get(m.riskId)?.asset ?? "";
 
+  // systems = distinct assets; default = asset of the most recently created risk (your latest scan)
   const systems = useMemo(() => Array.from(new Set(risks.map(r => r.asset).filter(Boolean))).sort(), [risks]);
   const latestSystem = useMemo(() => {
     if (risks.length === 0) return null;
@@ -110,18 +113,29 @@ export default function MitigationsPage() {
   }, [risks]);
   const activeSystem = selectedSystem ?? latestSystem ?? ALL;
 
-  const byPriority = (a: Mitigation, b: Mitigation) =>
+  const byPriority = (a: ApprovalMitigation, b: ApprovalMitigation) =>
     (riskById.get(b.riskId)?.residualScore ?? 0) - (riskById.get(a.riskId)?.residualScore ?? 0) ||
     b.controlsGain - a.controlsGain;
 
-  const planned = useMemo(() => mitigations.filter(m => m.status === "planned"), [mitigations]);
+  // Not yet sent to the Admin: system suggestions and fixes the Admin rejected
+  const planned = useMemo(
+    () => mitigations.filter(m => m.status === "planned" && (m.approval === "suggested" || m.approval === "rejected")),
+    [mitigations]
+  );
+  // Sent to the Admin, waiting for a decision
+  const waiting = useMemo(
+    () => mitigations.filter(m => m.status === "planned" && m.approval === "pending"),
+    [mitigations]
+  );
 
+  // Recommended: only fixes for the selected system
   const recommended = useMemo(
     () => planned.filter(m => activeSystem === ALL || systemOf(m) === activeSystem).sort(byPriority),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [planned, activeSystem, riskById]
   );
 
+  // Other pending fixes: still Planned, but for other systems
   const otherPending = useMemo(
     () => planned.filter(m => activeSystem !== ALL && systemOf(m) !== activeSystem).sort(byPriority),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -134,7 +148,7 @@ export default function MitigationsPage() {
   const otherTo = Math.min(otherPageSafe * otherSize, otherPending.length);
 
   const plan = useMemo(
-    () => mitigations.filter(m => m.status === "in_progress" || m.status === "done"),
+    () => mitigations.filter(m => m.approval === "approved" && (m.status === "in_progress" || m.status === "done")),
     [mitigations]
   );
 
@@ -142,13 +156,19 @@ export default function MitigationsPage() {
     try {
       const updated = await updateMitigation(id, { status });
       setMitigations(prev => prev.map(m => m.id === id ? updated : m));
-    } catch {
-      alert("Failed to update mitigation status.");
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to update mitigation status.");
     }
   };
 
-  const handlePromote = async (m: Mitigation) => {
-    await handleStatusChange(m.id, "in_progress");
+  // "+" now means "send to the Admin for approval"
+  const handlePromote = async (m: ApprovalMitigation) => {
+    try {
+      const r = await submitMitigations([m.id]);
+      setMitigations(prev => prev.map(x => r.updated.find(u => u.id === x.id) ?? x));
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Could not submit for approval.");
+    }
   };
 
   const validateAdd = () => {
@@ -187,9 +207,10 @@ export default function MitigationsPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-        <div style={{ width: 260, maxWidth: "100%" }}>
+      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+        <div style={{ minWidth: 260 }}>
           <Select
+            label="System"
             value={activeSystem}
             onChange={e => { setSelectedSystem(e.target.value); setOtherPage(1); }}
             options={[
@@ -210,7 +231,7 @@ export default function MitigationsPage() {
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 28 }}>
         {/* Recommended */}
-        <Panel title="Recommended (highest priority first)">
+        <Panel title="Recommended: send to Admin for approval">
           {loading ? (
             <EmptyState heading="Loading…" desc="" />
           ) : recommended.length === 0 ? (
@@ -233,12 +254,17 @@ export default function MitigationsPage() {
                   <div style={metaStyle}>
                     Effort: {effortLabel(m.effort)} · Raises controls by {gainPercent(m.controlsGain)}
                   </div>
+                  {m.approval === "rejected" && (
+                    <div style={{ ...metaStyle, color: "#ef4444" }}>
+                      Rejected by {m.reviewedBy ?? "Admin"}: {m.reviewNote || "no reason given"}
+                    </div>
+                  )}
                 </div>
 
                 <button
                   type="button"
-                  aria-label={`Add "${m.title}" to plan`}
-                  title="Add to plan"
+                  aria-label={`Submit "${m.title}" for approval`}
+                  title="Send to Admin for approval"
                   onClick={() => handlePromote(m)}
                   style={{
                     flexShrink: 0, width: 40, height: 40, display: "grid", placeItems: "center",
@@ -255,11 +281,11 @@ export default function MitigationsPage() {
         </Panel>
 
         {/* Plan */}
-        <Panel title="Mitigation plan">
+        <Panel title="Mitigation plan (approved by Admin)">
           {loading ? (
             <EmptyState heading="Loading…" desc="" />
           ) : plan.length === 0 ? (
-            <EmptyState heading="No active mitigations" desc="Promote planned mitigations to start tracking them." />
+            <EmptyState heading="No active mitigations" desc="Once the Admin approves a fix it appears here as In Progress." />
           ) : (
             plan.map(m => (
               <div key={m.id} style={{ ...itemStyle, justifyContent: "space-between", backgroundColor: "transparent" }}>
@@ -282,7 +308,6 @@ export default function MitigationsPage() {
                     borderRadius: 10,
                   }}
                 >
-                  <option value="planned">Planned</option>
                   <option value="in_progress">In Progress</option>
                   <option value="done">Done</option>
                 </select>
@@ -292,6 +317,21 @@ export default function MitigationsPage() {
         </Panel>
       </div>
 
+      {/* Waiting for the Admin */}
+      {!loading && waiting.length > 0 && (
+        <Panel title={`Waiting for Admin approval (${waiting.length})`}>
+          {waiting.map(m => (
+            <div key={m.id} style={{ ...itemStyle, justifyContent: "space-between" }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={titleStyle}>{m.title}</div>
+                <div style={metaStyle}>{riskName(m.riskId)} · submitted {String(m.submittedAt ?? "").slice(0, 10)}</div>
+              </div>
+              <Pill value="pending" />
+            </div>
+          ))}
+        </Panel>
+      )}
+
       {/* Other pending fixes (still Planned, other systems) */}
       {!loading && otherPending.length > 0 && (
         <section className="neu-raised" style={{ borderRadius: 24, overflow: "hidden", padding: 0 }}>
@@ -300,7 +340,7 @@ export default function MitigationsPage() {
             color: "var(--color-text)", backgroundColor: "var(--color-surface-inset)",
             borderBottom: "1px solid var(--color-border)",
           }}>
-            Other pending fixes ({otherPending.length})
+            Other suggested fixes ({otherPending.length})
           </header>
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "center", fontSize: "0.9rem" }}>
@@ -321,8 +361,8 @@ export default function MitigationsPage() {
                     <td style={{ padding: "14px 16px", textAlign: "center" }}>
                       <button
                         type="button"
-                        aria-label={`Add "${m.title}" to plan`}
-                        title="Add to plan"
+                        aria-label={`Submit "${m.title}" for approval`}
+                        title="Send to Admin for approval"
                         onClick={() => handlePromote(m)}
                         style={{
                           width: 36, height: 36, display: "inline-grid", placeItems: "center",
@@ -445,7 +485,7 @@ export default function MitigationsPage() {
               Cancel
             </Button>
             <Button type="submit" loading={addLoading}>
-              Add Mitigation
+              Submit for approval
             </Button>
           </div>
         </form>

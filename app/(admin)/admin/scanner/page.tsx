@@ -1,5 +1,5 @@
-import ScannerPage from "@/components/pages/ScannerPage";
+import ScanReviewPage from "@/components/pages/ScanReviewPage";
 
 export default function Page() {
-  return <ScannerPage />;
+  return <ScanReviewPage />;
 }

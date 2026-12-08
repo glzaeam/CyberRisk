@@ -1,5 +1,6 @@
 import { API_URL, getToken, signOut } from "./auth";
-import type { AuditEntry, Finding, Mitigation, Risk, RiskAppetite, Severity, User } from "./types";
+import type { AuditEntry, Mitigation, Risk, RiskAppetite, Severity, User } from "./types";
+import type { ApprovalMitigation, ScanFinding, ScanRecord, ScanRun } from "./approval-types";
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getToken();
@@ -34,17 +35,32 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 const json = (body: unknown) => JSON.stringify(body);
 
 export const getRisks = () => call<Risk[]>("/risks");
-export const getMitigations = () => call<Mitigation[]>("/mitigations");
+export const getMitigations = () => call<ApprovalMitigation[]>("/mitigations");
 export const getUsers = () => call<User[]>("/users");
 export const getAuditLog = () => call<AuditEntry[]>("/audit?limit=100");
 export const getRiskAppetite = () => call<RiskAppetite>("/risk-appetite");
 
+// ---------- Scanner (Analyst scans, Admin approves) ----------
 // The page already makes the user tick "I own this system or have permission to test it".
 export const runScan = (url: string, importance: number) =>
-  call<Finding[]>("/scan", { method: "POST", body: json({ url, importance, permission: true }) });
+  call<ScanRun>("/scan", { method: "POST", body: json({ url, importance, permission: true }) });
 
-export const addFindingsToRegister = (findings: Finding[]) =>
-  call<Risk[]>("/scan/add", { method: "POST", body: json({ findings }) });
+export const getScans = () => call<ScanRecord[]>("/scans");
+export const getScanDetail = (id: string) =>
+  call<{ scan: ScanRecord; findings: ScanFinding[] }>("/scans/" + encodeURIComponent(id));
+export const getScanFindings = (status?: string) =>
+  call<ScanFinding[]>("/scan-findings" + (status ? `?status=${encodeURIComponent(status)}` : ""));
+
+// Analyst: send findings to the Admin for approval
+export const submitFindings = (ids: string[]) =>
+  call<{ updated: ScanFinding[]; skipped: unknown[] }>("/scan-findings/submit", { method: "POST", body: json({ ids }) });
+
+// Admin: approve (creates the risk + suggested fixes) or reject (note required)
+export const reviewFindings = (ids: string[], action: "approve" | "reject", note = "") =>
+  call<{ updated: ScanFinding[]; skipped: unknown[]; risks: Risk[] }>("/scan-findings/review", {
+    method: "POST",
+    body: json({ ids, action, note }),
+  });
 
 export const addRisk = (input: {
   name: string;
@@ -75,11 +91,24 @@ export const setRiskAppetite = (maxScore: number, maxSeverity: Severity) =>
     body: json({ maxAcceptableScore: maxScore, maxAcceptableSeverity: maxSeverity }),
   });
 
+// ---------- Mitigations (Analyst proposes, Admin approves) ----------
+// New fixes start as "planned" + approval "pending" (server-enforced).
 export const addMitigationToPlan = (mit: Omit<Mitigation, "id">) =>
-  call<Mitigation>("/mitigations", { method: "POST", body: json(mit) });
+  call<ApprovalMitigation>("/mitigations", { method: "POST", body: json(mit) });
 
+// Analyst only. Status can change only after the Admin approved the fix.
 export const updateMitigation = (id: string, patch: Partial<Mitigation>) =>
-  call<Mitigation>("/mitigations/" + encodeURIComponent(id), { method: "PATCH", body: json(patch) });
+  call<ApprovalMitigation>("/mitigations/" + encodeURIComponent(id), { method: "PATCH", body: json(patch) });
+
+export const submitMitigations = (ids: string[]) =>
+  call<{ updated: ApprovalMitigation[]; skipped: unknown[] }>("/mitigations/submit", { method: "POST", body: json({ ids }) });
+
+// Admin only. approve -> status becomes In Progress. reject -> back to Planned, note required.
+export const reviewMitigations = (ids: string[], action: "approve" | "reject", note = "") =>
+  call<{ updated: ApprovalMitigation[]; skipped: unknown[] }>("/mitigations/review", {
+    method: "POST",
+    body: json({ ids, action, note }),
+  });
 
 export const addUser = (user: Omit<User, "id" | "createdAt" | "active">) =>
   call<User>("/users", { method: "POST", body: json(user) });

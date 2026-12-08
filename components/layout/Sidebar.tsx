@@ -2,9 +2,10 @@
 import React, { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import {
   LayoutDashboard, ScanSearch, ClipboardList, Wrench, ShieldCheck,
-  Users, HelpCircle, LogOut, X, ShieldAlert,
+  Users, HelpCircle, LogOut, X,
 } from "lucide-react";
 import { getSession, signOut } from "@/lib/auth";
 import { SidebarSection } from "./SidebarSection";
@@ -183,7 +184,7 @@ export function Sidebar({
   const renderNavContent = (onClose?: () => void) => (
     <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "16px 14px 12px", flexShrink: 0 }}>
-        <ShieldAlert size={24} style={{ color: "var(--color-text)" }} />
+        <Image src="/logo.png" alt="" width={32} height={32} style={{ objectFit: "contain", flexShrink: 0 }} />
         <span style={{ flex: 1, fontWeight: 700, fontSize: "1rem", color: "var(--color-text)" }}>CyberRisk</span>
         {onClose && (
           <button

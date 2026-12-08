@@ -31,6 +31,9 @@ RISKS = [
 ]
 
 # id, risk, title, description, status, due(days), effort, riskReduction, gain, assignedTo
+# approval: planned fixes are "suggested" (or "pending" = already sent to the Admin); running/finished ones are "approved"
+APPROVAL = {"M-001": "approved", "M-002": "pending", "M-003": "approved", "M-004": "pending",
+            "M-005": "approved", "M-006": "suggested", "M-007": "suggested"}
 MITS = [
     ("M-001", "R-001", "Implement Parameterized Queries", "Refactor the database layer to use parameterized queries and prepared statements.", "in_progress", 7, 4, 90, 5, "2"),
     ("M-002", "R-002", "Change Default Device Credentials", "Rotate all default vendor credentials on network infrastructure.", "planned", 3, 1, 95, 5, "1"),
@@ -53,9 +56,47 @@ def seed_demo(conn):
         )
     for m in MITS:
         mid, rid, title, desc, status, due, eff, red, gain, who = m
+        ap = APPROVAL.get(mid, "suggested")
         conn.execute(
-            "INSERT INTO mitigations(id,risk_id,title,description,status,due_date,effort,risk_reduction,controls_gain,assigned_to) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?)", (mid, rid, title, desc, status, _future(due), eff, red, gain, who),
+            "INSERT INTO mitigations(id,risk_id,title,description,status,due_date,effort,risk_reduction,controls_gain,assigned_to,"
+            "approval,submitted_by,submitted_at,reviewed_by,reviewed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (mid, rid, title, desc, status, _future(due), eff, red, gain, who, ap,
+             "analyst" if ap in ("pending", "approved") else None, _ago(6) if ap in ("pending", "approved") else None,
+             "admin" if ap == "approved" else None, _ago(4) if ap == "approved" else None),
         )
+    seed_scans(conn)
     for k, v in (("max_score", "12"), ("max_severity", "high"), ("updated_by", "admin"), ("updated_at", _ago(14))):
         set_setting(conn, k, v)
+
+
+# demo scan records so the Admin Scanner tables are not empty (id, name, attack, severity, evidence, fix, status, risk)
+DEMO_FINDINGS = [
+    ("SF-001", "HSTS header missing", "Misconfiguration", "medium", "No Strict-Transport-Security header.",
+     ["Add Strict-Transport-Security: max-age=31536000; includeSubDomains"], "approved", "R-007", None),
+    ("SF-002", "Content-Security-Policy missing", "Misconfiguration", "medium", "No Content-Security-Policy header.",
+     ["Add a restrictive Content-Security-Policy header"], "pending", None, None),
+    ("SF-003", "Cookie missing security flags", "Access Control", "medium", "Cookie session lacks HttpOnly, SameSite.",
+     ["Set Secure, HttpOnly and SameSite on all session cookies"], "pending", None, None),
+    ("SF-004", "Software version disclosed", "Unpatched Systems", "low", "server: Apache/2.4.41",
+     ["Hide version banners in the web server config", "Keep the software patched"], "rejected", None,
+     "Banner is already hidden behind our proxy."),
+]
+
+
+def seed_scans(conn):
+    import json
+    conn.execute(
+        "INSERT INTO scans(id,url,host,importance,user_id,username,created_at,duration_ms,passed) VALUES (?,?,?,?,?,?,?,?,?)",
+        ("S-001", "https://webapp.example.edu/", "webapp.example.edu", 3, 2, "analyst", _ago(5), 4200,
+         json.dumps(["Site uses HTTPS", "TLS certificate is valid", "No exposed .env or .git files"])),
+    )
+    for i, (fid, name, atk, sev, ev, fixes, st, rid, note) in enumerate(DEMO_FINDINGS, 1):
+        sent = st != "new"
+        conn.execute(
+            "INSERT INTO scan_findings(id,scan_id,priority,name,attack_type,severity,evidence,fixes,status,submitted_by,submitted_at,"
+            "reviewed_by,reviewed_at,review_note,risk_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (fid, "S-001", i, name, atk, sev, ev, json.dumps(fixes), st,
+             "analyst" if sent else None, _ago(4) if sent else None,
+             "admin" if st in ("approved", "rejected") else None, _ago(3) if st in ("approved", "rejected") else None,
+             note, rid),
+        )
