@@ -52,10 +52,20 @@ export interface ScanRecord {
 export interface ScanRun {
   scan: ScanRecord;
   findings: ScanFinding[];
+  notes?: string[];
+  httpStatus?: number | null;
 }
 
 export interface ReviewResult<T> {
   updated: T[];
   skipped: { id: string; reason: string }[] | string[];
   risks?: unknown[];
+}
+
+export interface Notifications {
+  role: "admin" | "analyst";
+  scanner: number;
+  mitigations: number;
+  total: number;
+  meaning: string;
 }

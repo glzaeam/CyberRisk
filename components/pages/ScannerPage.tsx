@@ -96,7 +96,7 @@ export default function ScannerPage() {
             <Empty heading="No issues found" desc={`${last.scan.passed.length} checks passed.`} />
           ) : (
             <>
-              <div style={{ display: "flex", gap: 10, padding: "14px 24px", borderBottom: "1px solid var(--color-border)", flexWrap: "wrap" }}>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, padding: "14px 24px", borderBottom: "1px solid var(--color-border)", flexWrap: "wrap" }}>
                 <SmallButton tone="ok" disabled={busy || picked.length === 0} onClick={() => submit(picked)}>
                   Submit for approval ({picked.length})
                 </SmallButton>

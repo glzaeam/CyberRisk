@@ -11,6 +11,8 @@ import { getSession, signOut } from "@/lib/auth";
 import { SidebarSection } from "./SidebarSection";
 import { Badge } from "@/components/ui/Badge";
 import type { Role, Session } from "@/lib/types";
+import { useNotifications } from "@/lib/useNotifications";
+import NavBadge from "./NavBadge";
 
 interface NavItem {
   href: string;
@@ -74,6 +76,7 @@ export function Sidebar({
   const pathname = usePathname();
   const router = useRouter();
   const [session, setSession] = useState<Session | null>(null);
+  const notes = useNotifications(); // Admin: awaiting approval · Analyst: rejected, needs action
 
   useEffect(() => {
     setSession(getSession());
@@ -121,6 +124,7 @@ export function Sidebar({
   const renderLink = (item: NavItem) => {
     const active = pathname === item.href;
     const Icon = item.icon;
+    const badge = item.href.endsWith("/scanner") ? notes.scanner : item.href.endsWith("/mitigations") ? notes.mitigations : 0;
     return (
       <Link
         key={item.href}
@@ -132,6 +136,7 @@ export function Sidebar({
       >
         <Icon size={17} />
         <span>{item.label}</span>
+        <NavBadge count={badge} />
       </Link>
     );
   };

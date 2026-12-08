@@ -1,6 +1,6 @@
 import { API_URL, getToken, signOut } from "./auth";
 import type { AuditEntry, Mitigation, Risk, RiskAppetite, Severity, User } from "./types";
-import type { ApprovalMitigation, ScanFinding, ScanRecord, ScanRun } from "./approval-types";
+import type { ApprovalMitigation, Notifications, ScanFinding, ScanRecord, ScanRun } from "./approval-types";
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getToken();
@@ -39,6 +39,7 @@ export const getMitigations = () => call<ApprovalMitigation[]>("/mitigations");
 export const getUsers = () => call<User[]>("/users");
 export const getAuditLog = () => call<AuditEntry[]>("/audit?limit=100");
 export const getRiskAppetite = () => call<RiskAppetite>("/risk-appetite");
+export const getNotifications = () => call<Notifications>("/notifications");
 
 // ---------- Scanner (Analyst scans, Admin approves) ----------
 // The page already makes the user tick "I own this system or have permission to test it".
