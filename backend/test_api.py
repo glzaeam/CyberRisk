@@ -63,7 +63,12 @@ with TestClient(main.app) as c:
     (A, au), (N, nu) = tok("admin", "Admin@123"), tok("analyst", "Analyst@123")
     assert au["role"] == "admin" and nu["role"] == "analyst"
     assert c.get("/risks").status_code == 401
+    assert c.get("/notifications").status_code == 401
     assert c.post("/auth/login", json={"username": "admin", "password": "x"}).status_code == 401
+    admin_notes = c.get("/notifications", headers=A).json()
+    analyst_notes = c.get("/notifications", headers=N).json()
+    assert admin_notes["role"] == "admin" and admin_notes["total"] == admin_notes["scanner"] + admin_notes["mitigations"]
+    assert analyst_notes["role"] == "analyst" and analyst_notes["total"] == analyst_notes["scanner"] + analyst_notes["mitigations"]
 
     risks = c.get("/risks", headers=N).json()
     assert len(risks) == 11 and risks[0]["residualScore"] >= risks[-1]["residualScore"]
@@ -88,9 +93,12 @@ with TestClient(main.app) as c:
 
     mits0 = c.get("/mitigations", headers=N).json()
     assert sum(1 for x in mits0 if x["approval"] == "pending") == 2          # demo: two fixes already waiting for the Admin
+    admin_mitigation_notes = c.get("/notifications", headers=A).json()["mitigations"]
+    analyst_mitigation_notes = c.get("/notifications", headers=N).json()["mitigations"]
     m = c.post("/mitigations", headers=N, json={"riskId": rid, "title": "Fix", "description": "x", "status": "done",
                                                  "dueDate": "2026-12-31", "effort": 2, "riskReduction": 60, "controlsGain": 4}).json()
     assert m["status"] == "planned" and m["approval"] == "pending"           # a new fix always waits for the Admin
+    assert c.get("/notifications", headers=A).json()["mitigations"] == admin_mitigation_notes + 1
     assert c.post("/mitigations", headers=A, json={"riskId": rid, "title": "Fix"}).status_code == 403
     assert c.patch(f"/mitigations/{m['id']}", headers=N, json={"status": "done"}).status_code == 400   # not approved yet
     assert c.patch(f"/mitigations/{m['id']}", headers=A, json={"status": "done"}).status_code == 403   # Admin only reviews
@@ -98,11 +106,16 @@ with TestClient(main.app) as c:
     assert c.post("/mitigations/review", headers=A, json={"ids": [m["id"]], "action": "reject"}).status_code == 400
     r = c.post("/mitigations/review", headers=A, json={"ids": [m["id"]], "action": "reject", "note": "Needs more detail"})
     assert r.status_code == 200 and r.json()["updated"][0]["approval"] == "rejected" and r.json()["updated"][0]["reviewNote"]
+    assert c.get("/notifications", headers=N).json()["mitigations"] == analyst_mitigation_notes + 1
+    assert c.get("/notifications", headers=A).json()["mitigations"] == admin_mitigation_notes
     r = c.post("/mitigations/submit", headers=N, json={"ids": [m["id"]]})
     assert r.json()["updated"][0]["approval"] == "pending"
+    assert c.get("/notifications", headers=N).json()["mitigations"] == analyst_mitigation_notes
+    assert c.get("/notifications", headers=A).json()["mitigations"] == admin_mitigation_notes + 1
     r = c.post("/mitigations/review", headers=A, json={"ids": [m["id"]], "action": "approve"})
     u0 = r.json()["updated"][0]
     assert u0["status"] == "in_progress" and u0["approval"] == "approved" and u0["reviewedBy"] == "admin"
+    assert c.get("/notifications", headers=A).json()["mitigations"] == admin_mitigation_notes
     assert c.post("/mitigations/review", headers=A, json={"ids": [m["id"]], "action": "approve"}).json()["skipped"] == [m["id"]]
     assert c.patch(f"/mitigations/{m['id']}", headers=N, json={"status": "planned"}).status_code == 400
     r = c.patch(f"/mitigations/{m['id']}", headers=N, json={"status": "done"})
@@ -128,6 +141,8 @@ with TestClient(main.app) as c:
                               "suggestedFix": "Fix " + n, "fixes": ["Fix " + n, "Second fix"], "url": "https://shop.example.com/"}
                              for i, (n, a, s) in enumerate(fx, 1)]}
     main.scanner.run_scan = fake_scan
+    admin_scanner_notes = c.get("/notifications", headers=A).json()["scanner"]
+    analyst_scanner_notes = c.get("/notifications", headers=N).json()["scanner"]
     r = c.post("/scan", headers=N, json={"url": "shop.example.com", "importance": 4, "permission": True})
     assert r.status_code == 200, r.text
     scan_id, fs = r.json()["scan"]["id"], r.json()["findings"]
@@ -137,6 +152,8 @@ with TestClient(main.app) as c:
     assert c.post("/scan-findings/submit", headers=A, json={"ids": ids}).status_code == 403
     r = c.post("/scan-findings/submit", headers=N, json={"ids": ids})
     assert len(r.json()["updated"]) == 2 and all(f["status"] == "pending" for f in r.json()["updated"])
+    assert c.get("/notifications", headers=A).json()["scanner"] == admin_scanner_notes + 2
+    assert c.get("/notifications", headers=N).json()["scanner"] == analyst_scanner_notes
     assert c.post("/scan-findings/submit", headers=N, json={"ids": ids}).json()["skipped"] == ids
     assert len(c.get("/risks", headers=N).json()) == n_risks               # nothing in the register until the Admin approves
     assert {f["id"] for f in c.get("/scan-findings?status=pending", headers=A).json()} >= set(ids)
@@ -144,16 +161,22 @@ with TestClient(main.app) as c:
     assert c.post("/scan-findings/review", headers=A, json={"ids": [ids[1]], "action": "reject"}).status_code == 400
     r = c.post("/scan-findings/review", headers=A, json={"ids": [ids[1]], "action": "reject", "note": "Not relevant"})
     assert r.json()["updated"][0]["status"] == "rejected" and r.json()["updated"][0]["reviewNote"] == "Not relevant"
+    assert c.get("/notifications", headers=A).json()["scanner"] == admin_scanner_notes + 1
+    assert c.get("/notifications", headers=N).json()["scanner"] == analyst_scanner_notes + 1
     r = c.post("/scan-findings/review", headers=A, json={"ids": [ids[0]], "action": "approve"})
     nr = r.json()["risks"]
     assert len(nr) == 1 and nr[0]["asset"] == "shop.example.com" and nr[0]["assetValue"] == 4 and nr[0]["inherentScore"] == 9
     assert r.json()["updated"][0]["riskId"] == nr[0]["id"]
     assert len(c.get("/risks", headers=N).json()) == n_risks + 1
+    assert c.get("/notifications", headers=A).json()["scanner"] == admin_scanner_notes
+    assert c.get("/notifications", headers=N).json()["scanner"] == analyst_scanner_notes + 1
     fixes = [x for x in c.get("/mitigations", headers=N).json() if x["riskId"] == nr[0]["id"]]
     assert len(fixes) == 2 and all(x["approval"] == "suggested" and x["status"] == "planned" for x in fixes)
     r = c.post("/mitigations/submit", headers=N, json={"ids": [fixes[0]["id"]]})
     assert r.json()["updated"][0]["approval"] == "pending"
     assert c.post("/scan-findings/submit", headers=N, json={"ids": [ids[1]]}).json()["updated"][0]["status"] == "pending"
+    assert c.get("/notifications", headers=A).json()["scanner"] == admin_scanner_notes + 1
+    assert c.get("/notifications", headers=N).json()["scanner"] == analyst_scanner_notes
     sc = c.get("/scans", headers=A).json()
     assert sc[0]["id"] == scan_id and sc[0]["counts"]["total"] == 2 and sc[0]["passed"] == ["Site uses HTTPS"]
     assert len(c.get(f"/scans/{scan_id}", headers=A).json()["findings"]) == 2

@@ -210,6 +210,36 @@ def me(u=Depends(load_user)):
     return user_out(u)
 
 
+@app.get("/notifications")
+def notifications(u=Depends(load_user), conn=Depends(db)):
+    if u["role"] == "admin":
+        scanner_count = conn.execute(
+            "SELECT COUNT(*) AS total FROM scan_findings WHERE status='pending'"
+        ).fetchone()["total"]
+        mitigation_count = conn.execute(
+            "SELECT COUNT(*) AS total FROM mitigations WHERE approval='pending'"
+        ).fetchone()["total"]
+        meaning = "Awaiting approval"
+    else:
+        scanner_count = conn.execute(
+            "SELECT COUNT(*) AS total FROM scan_findings WHERE status='rejected' AND submitted_by=?",
+            (u["username"],),
+        ).fetchone()["total"]
+        mitigation_count = conn.execute(
+            "SELECT COUNT(*) AS total FROM mitigations WHERE approval='rejected' AND submitted_by=?",
+            (u["username"],),
+        ).fetchone()["total"]
+        meaning = "Rejected items need your attention"
+
+    return {
+        "role": u["role"],
+        "scanner": scanner_count,
+        "mitigations": mitigation_count,
+        "total": scanner_count + mitigation_count,
+        "meaning": meaning,
+    }
+
+
 # ---------- risks ----------
 class RiskIn(BaseModel):
     name: str = Field(min_length=1)

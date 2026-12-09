@@ -12,6 +12,7 @@ import { SidebarSection } from "./SidebarSection";
 import { Badge } from "@/components/ui/Badge";
 import type { Role, Session } from "@/lib/types";
 import { useNotifications } from "@/lib/useNotifications";
+import { useApprovedCounts } from "@/lib/useApprovedCounts";
 import NavBadge from "./NavBadge";
 
 interface NavItem {
@@ -83,6 +84,7 @@ export function Sidebar({
   }, []);
 
   const role: Role = session?.role ?? "analyst";
+  const approved = useApprovedCounts(role === "analyst", session?.username);
   const groups = buildNavGroups(role).filter(g => g.roles.includes(role));
 
   const linkBase: React.CSSProperties = {
@@ -124,13 +126,21 @@ export function Sidebar({
   const renderLink = (item: NavItem) => {
     const active = pathname === item.href;
     const Icon = item.icon;
-    const badge = item.href.endsWith("/scanner") ? notes.scanner : item.href.endsWith("/mitigations") ? notes.mitigations : 0;
+    const isScanner = item.href.endsWith("/scanner");
+    const isMits = item.href.endsWith("/mitigations");
+    const badge =
+      (isScanner ? notes.scanner + approved.scanner : 0) +
+      (isMits ? notes.mitigations + approved.mitigations : 0);
     return (
       <Link
         key={item.href}
         href={item.href}
         style={active ? linkActive : linkBase}
-        onClick={() => onMobileOpenChange(false)}
+        onClick={() => {
+          onMobileOpenChange(false);
+          if (isScanner) approved.markSeen("scanner");
+          if (isMits) approved.markSeen("mitigations");
+        }}
         onMouseEnter={e => { if (!active) applyHover(e); }}
         onMouseLeave={e => removeHover(e, active)}
       >

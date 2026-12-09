@@ -12,7 +12,12 @@ export function useNotifications(ms = 5000): Notifications {
     let alive = true;
     const tick = async () => {
       if (document.hidden) return;
-      try { const r = await getNotifications(); if (alive) setN(r); } catch { /* keep last numbers */ }
+      try {
+        const r = await getNotifications();
+        if (alive) setN(r);
+      } catch (error) {
+        console.error("Could not refresh sidebar notifications.", error);
+      }
     };
     tick();
     const id = window.setInterval(tick, ms);
