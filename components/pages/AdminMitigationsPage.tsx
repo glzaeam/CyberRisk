@@ -38,6 +38,9 @@ export default function AdminMitigationsPage() {
   const rejected = mits.filter(m => m.approval === "rejected");
   const allPicked = pending.length > 0 && picked.length === pending.length;
   const toggle = (id: string) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]));
+  const scrollToSection = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const approve = async (ids: string[]) => {
     setBusy(true); setError(""); setOk("");
@@ -72,13 +75,13 @@ export default function AdminMitigationsPage() {
       {ok && <Banner kind="ok">{ok}</Banner>}
 
       <div style={statGrid}>
-        <StatTile label="Awaiting approval" value={pending.length} />
-        <StatTile label="In progress" value={active.length} />
-        <StatTile label="Done" value={done.length} />
-        <StatTile label="Rejected" value={rejected.length} />
+        <StatTile label="Awaiting approval" value={pending.length} onClick={() => scrollToSection("pending-mitigations")} />
+        <StatTile label="In progress" value={active.length} onClick={() => scrollToSection("active-mitigations")} />
+        <StatTile label="Done" value={done.length} onClick={() => scrollToSection("done-mitigations")} />
+        <StatTile label="Rejected" value={rejected.length} onClick={() => scrollToSection("rejected-mitigations")} />
       </div>
 
-      <Panel title="Planned: awaiting your approval" count={pending.length}>
+      <Panel id="pending-mitigations" title="Planned: awaiting your approval" count={pending.length}>
         {pending.length > 0 && (
           <div style={{ display: "flex", gap: 10, padding: "14px 24px", borderBottom: "1px solid var(--color-border)", flexWrap: "wrap" }}>
             <SmallButton tone="ok" disabled={busy || picked.length === 0} onClick={() => approve(picked)}>Approve selected ({picked.length})</SmallButton>
@@ -118,7 +121,7 @@ export default function AdminMitigationsPage() {
         )}
       </Panel>
 
-      <Panel title="In progress" count={active.length}>
+      <Panel id="active-mitigations" title="In progress" count={active.length}>
         {active.length === 0 ? <Empty heading="Nothing in progress" /> : (
           <Table heads={["Fix", "For risk", "System", "Due", "Approved by", "Approved"]}>
             {active.map(m => (
@@ -131,7 +134,7 @@ export default function AdminMitigationsPage() {
         )}
       </Panel>
 
-      <Panel title="Done" count={done.length}>
+      <Panel id="done-mitigations" title="Done" count={done.length}>
         {done.length === 0 ? <Empty heading="Nothing completed yet" /> : (
           <Table heads={["Fix", "For risk", "System", "Controls gain", "Approved by"]}>
             {done.map(m => (
@@ -144,8 +147,8 @@ export default function AdminMitigationsPage() {
         )}
       </Panel>
 
-      {rejected.length > 0 && (
-        <Panel title="Rejected (back with the Analyst)" count={rejected.length}>
+      <Panel id="rejected-mitigations" title="Rejected (back with the Analyst)" count={rejected.length}>
+        {rejected.length === 0 ? <Empty heading="No rejected fixes" /> : (
           <Table heads={["Fix", "For risk", "Rejected by", "Reason"]}>
             {rejected.map(m => (
               <tr key={m.id} style={rowStyle}>
@@ -154,8 +157,8 @@ export default function AdminMitigationsPage() {
               </tr>
             ))}
           </Table>
-        </Panel>
-      )}
+        )}
+      </Panel>
 
       <Modal open={rejecting !== null} onClose={() => setRejecting(null)} title="Reject mitigation(s)" maxWidth={480}>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>

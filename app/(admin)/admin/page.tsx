@@ -54,11 +54,11 @@ export default function AdminDashboard() {
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
       {/* Stat cards */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 }}>
-        <StatCard label="Total Risks" value={risks.length} icon={<AlertTriangle size={20} />} />
-        <StatCard label="Awaiting Approval" value={awaiting} icon={<CheckSquare size={20} />} />
-        <StatCard label="Open Mitigations" value={openMitigations.length} icon={<CheckSquare size={20} />} />
-        <StatCard label="Accepted Risks" value={accepted.length} icon={<ShieldCheck size={20} />} />
-        <StatCard label="Critical Risks" value={criticalRisks.length} icon={<TrendingDown size={20} />} />
+        <StatCard href="/admin/risk-register" label="Total Risks" value={risks.length} icon={<AlertTriangle size={20} />} />
+        <StatCard href="/admin/mitigations" label="Awaiting Approval" value={awaiting} icon={<CheckSquare size={20} />} />
+        <StatCard href="/admin/mitigations" label="Open Mitigations" value={openMitigations.length} icon={<CheckSquare size={20} />} />
+        <StatCard href="/admin/residual-risk" label="Accepted Risks" value={accepted.length} icon={<ShieldCheck size={20} />} />
+        <StatCard href="/admin/risk-register" label="Critical Risks" value={criticalRisks.length} icon={<TrendingDown size={20} />} />
       </div>
 
       {/* Charts */}

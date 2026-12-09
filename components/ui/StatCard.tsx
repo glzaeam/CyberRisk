@@ -1,14 +1,16 @@
 import React from "react";
+import Link from "next/link";
 
 interface StatCardProps {
   label: string;
   value: React.ReactNode;
   icon: React.ReactNode;
   hint?: string;
+  href?: string;
 }
 
-export function StatCard({ label, value, icon, hint }: StatCardProps) {
-  return (
+export function StatCard({ label, value, icon, hint, href }: StatCardProps) {
+  const card = (
     <div
       className="neu-raised"
       style={{
@@ -17,6 +19,7 @@ export function StatCard({ label, value, icon, hint }: StatCardProps) {
         justifyContent: "space-between",
         padding: "24px",
         gap: 16,
+        cursor: href ? "pointer" : undefined,
       }}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -33,4 +36,10 @@ export function StatCard({ label, value, icon, hint }: StatCardProps) {
       </span>
     </div>
   );
+
+  return href ? (
+    <Link href={href} style={{ display: "block", color: "inherit", textDecoration: "none" }}>
+      {card}
+    </Link>
+  ) : card;
 }

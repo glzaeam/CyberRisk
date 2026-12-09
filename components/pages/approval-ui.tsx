@@ -5,9 +5,9 @@ import React from "react";
 
 export const cell: React.CSSProperties = { padding: "14px 16px", textAlign: "center", verticalAlign: "middle" };
 
-export function Panel({ title, count, children }: { title: string; count?: number; children: React.ReactNode }) {
+export function Panel({ title, count, children, id }: { title: string; count?: number; children: React.ReactNode; id?: string }) {
   return (
-    <section className="neu-raised" style={{ borderRadius: 24, overflow: "hidden", padding: 0 }}>
+    <section id={id} className="neu-raised" style={{ borderRadius: 24, overflow: "hidden", padding: 0, scrollMarginTop: 16 }}>
       <header style={{
         padding: "18px 26px", fontSize: "1rem", fontWeight: 600, color: "var(--color-text)",
         backgroundColor: "var(--color-surface-inset)", borderBottom: "1px solid var(--color-border)",
@@ -67,12 +67,34 @@ export function Pill({ value, label }: { value: string; label?: string }) {
   );
 }
 
-export function StatTile({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
-  return (
-    <div className="neu-raised" style={{ borderRadius: 20, padding: "18px 22px" }}>
+export function StatTile({ label, value, hint, onClick }: { label: string; value: number | string; hint?: string; onClick?: () => void }) {
+  const content = (
+    <>
       <div style={{ fontSize: "0.75rem", letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--color-text-muted)" }}>{label}</div>
       <div style={{ fontSize: "1.9rem", fontWeight: 700, color: "var(--color-text)", marginTop: 4 }}>{value}</div>
       {hint && <div style={{ fontSize: "0.78rem", color: "var(--color-text-muted)" }}>{hint}</div>}
+    </>
+  );
+  const style: React.CSSProperties = {
+    borderRadius: 20,
+    padding: "18px 22px",
+    ...(onClick ? {
+      width: "100%",
+      border: "none",
+      color: "inherit",
+      textAlign: "left",
+      cursor: "pointer",
+      font: "inherit",
+    } : {}),
+  };
+
+  return onClick ? (
+    <button type="button" className="neu-raised" onClick={onClick} style={style}>
+      {content}
+    </button>
+  ) : (
+    <div className="neu-raised" style={style}>
+      {content}
     </div>
   );
 }

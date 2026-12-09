@@ -44,9 +44,9 @@ export default function AnalystDashboard() {
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
       {/* Stat cards */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 }}>
-        <StatCard label="Total Risks" value={risks.length} icon={<AlertTriangle size={20} />} />
-        <StatCard label="Open Mitigations" value={openMitigations.length} icon={<CheckSquare size={20} />} />
-        <StatCard label="Risks Pending Review" value={pendingReview.length} icon={<ClipboardList size={20} />} />
+        <StatCard href="/analyst/risk-register" label="Total Risks" value={risks.length} icon={<AlertTriangle size={20} />} />
+        <StatCard href="/analyst/mitigations" label="Open Mitigations" value={openMitigations.length} icon={<CheckSquare size={20} />} />
+        <StatCard href="/analyst/risk-register" label="Risks Pending Review" value={pendingReview.length} icon={<ClipboardList size={20} />} />
       </div>
 
       {/* Chart and next actions */}
