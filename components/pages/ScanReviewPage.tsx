@@ -1,5 +1,6 @@
 "use client";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { ChevronDown, Filter } from "lucide-react";
 import { getScans, getScanFindings, reviewFindings } from "@/lib/api";
 import { Button, Modal } from "@/components/ui";
 import type { ScanFinding, ScanRecord } from "@/lib/approval-types";
@@ -138,12 +139,27 @@ export default function ScanReviewPage() {
       </Panel>
 
       <Panel title="Reviewed and unsubmitted findings" count={history.length}>
-        <div style={{ padding: "14px 24px", borderBottom: "1px solid var(--color-border)", display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {(["all", "approved", "rejected", "new"] as const).map(k => (
-            <SmallButton key={k} tone={filter === k ? "ok" : "plain"} onClick={() => setFilter(k)}>
-              {k === "all" ? "All" : k === "new" ? "Not submitted" : k.charAt(0).toUpperCase() + k.slice(1)}
-            </SmallButton>
-          ))}
+        <div style={{ padding: "10px 24px", borderBottom: "1px solid var(--color-border)", display: "flex", justifyContent: "flex-end" }}>
+          <label style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
+            <Filter size={16} aria-hidden="true" style={{ position: "absolute", left: 12, color: "var(--color-text-muted)", pointerEvents: "none" }} />
+            <select
+              aria-label="Filter findings by status"
+              value={filter}
+              onChange={e => setFilter(e.target.value as typeof filter)}
+              style={{
+                appearance: "none", padding: "8px 34px 8px 36px", borderRadius: 10,
+                border: "1px solid var(--color-border)", color: "var(--color-text)",
+                backgroundColor: "var(--color-surface-raised)", fontSize: "0.85rem",
+                cursor: "pointer",
+              }}
+            >
+              <option value="all">All</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+              <option value="new">Not submitted</option>
+            </select>
+            <ChevronDown size={15} aria-hidden="true" style={{ position: "absolute", right: 11, color: "var(--color-text-muted)", pointerEvents: "none" }} />
+          </label>
         </div>
         {history.length === 0 ? <Empty heading="No findings in this view" /> : (
           <Table heads={["Finding", "System", "Severity", "Status", "Reviewed by", "Reviewed", "Reason", "Risk"]}>

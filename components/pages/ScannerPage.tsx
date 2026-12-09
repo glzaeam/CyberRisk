@@ -71,7 +71,13 @@ export default function ScannerPage() {
               label="How important is this system?"
               value={String(importance)}
               onChange={e => setImportance(Number(e.target.value))}
-              options={[1, 2, 3, 4, 5].map(n => ({ value: String(n), label: `${n} of 5` }))}
+              options={[
+                { value: "1", label: "1 - Not important" },
+                { value: "2", label: "2 - Slightly important" },
+                { value: "3", label: "3 - Moderately important" },
+                { value: "4", label: "4 - Important" },
+                { value: "5", label: "5 - Very important" },
+              ]}
             />
           </div>
           <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: "0.9rem", color: "var(--color-text)" }}>
